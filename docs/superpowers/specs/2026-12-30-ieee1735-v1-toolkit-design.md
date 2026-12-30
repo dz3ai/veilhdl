@@ -2,7 +2,7 @@
 
 Date: 2026-12-30
 
-Status: Approved for implementation
+Status: Revised for vendor-key acquisition, awaiting approval
 
 ## 1. Goal and scope
 
@@ -29,7 +29,11 @@ Supported:
 - replacing explicit protection marker pairs in a file, or protecting the
   complete file when no marker pair is present;
 - inspection, decryption with one or more candidate RSA private keys, and
-  key-pair generation for local use.
+  key-pair generation for local use;
+- discovering public keys shipped with local AMD Vivado, Siemens
+  Questa/ModelSim, and Intel Quartus Prime Pro installations, importing public
+  keys from official documentation blocks or key files, and registering them
+  in a provenance-recording key registry.
 
 Not supported in this release:
 
@@ -41,7 +45,10 @@ Not supported in this release:
 - inline `key_public_key` blocks as an encryption source;
 - encrypted or password-protected private-key files;
 - binary input, HDL syntax validation, or rewriting unprotected source;
-- vendor public keys bundled with the package;
+- vendor public keys bundled with the package, automatic extraction from
+  vendor binaries or PDF files, or unattended scraping of vendor portals;
+- silently trusting a fetched key as authentic without recording its source
+  and SHA-256 fingerprint;
 - claims of EDA-tool certification.
 
 No LICENSE file is added unless the project owner chooses a license.
@@ -78,6 +85,13 @@ ieee1735 encrypt INPUT --keyring FILE [--output FILE]
                      [--line-length N] [--allow-legacy-rsa] [--force]
 ieee1735 decrypt INPUT --key FILE [--key FILE ...] [--output FILE] [--force]
 ieee1735 inspect INPUT [--json]
+ieee1735 keys fetch --vendor {amd,siemens,intel} [--tool-root DIR]
+                    [--key-name NAME] [--registry-dir DIR] [--force] [--json]
+ieee1735 keys import SOURCE
+                    --vendor {amd,siemens,intel,synopsys,cadence,other}
+                    [--owner OWNER] [--key-name NAME] [--sha256 HEX]
+                    [--registry-dir DIR] [--force] [--json]
+ieee1735 keys list [--registry-dir DIR] [--json]
 ```
 
 Defaults:
@@ -87,6 +101,8 @@ Defaults:
 - `encrypt`: output `<stem>.protected<suffix>`, AES-128-CBC, Base64 line length
   76, language inferred from the input suffix;
 - `decrypt`: output `<stem>.decrypted<suffix>`;
+- vendor key registry: `--registry-dir` defaults to `vendor-keys` in the
+  current directory;
 - all file-writing commands refuse to overwrite an existing output unless
   `--force` is supplied; output may never resolve to the input path even with
   `--force`.
@@ -101,7 +117,70 @@ decryption failures. A failure must not leave a new or partially written output
 file. Successful writes use a temporary file in the destination directory and
 an atomic replace.
 
-### 3.2 Keyring file
+### 3.2 Vendor key acquisition and registry
+
+`keys fetch` discovers IEEE 1735 public keys shipped in local EDA tool
+installations:
+
+- AMD: `Vivado/<version>/data/pubkey` under a Vivado installation;
+- Siemens: the installation's `keyring` directory for Questa/ModelSim;
+- Intel: `quartus/common/misc/public_keys` under a Quartus Prime Pro
+  installation.
+
+`--tool-root` may name the public-key directory, the tool/version directory, or
+the installation root. When omitted, discovery uses the relevant tool
+environment variables and a narrow search derived from the executable found on
+`PATH`. It never scans an entire drive. `--key-name` selects one registered
+name. Discovery fails with actionable guidance when no supported installation
+is found. Public keys for Synopsys VCS and Cadence Xcelium/Incisive are not
+assumed to have a portable file location and are handled through `keys import`.
+
+`keys import SOURCE` reads a local file or an HTTPS URL. SOURCE may be:
+
+- one or more `key_public_key` pragma blocks as published in vendor
+  documentation or shipped header files; owner and key name come from the
+  pragma metadata and a block claiming a non-RSA method is rejected;
+- a raw PEM public key, PEM RSA public key, PEM X.509 certificate with an RSA
+  subject key, or Base64 DER SubjectPublicKeyInfo, in which case `--owner` and
+  `--key-name` are required.
+
+`--owner` and `--key-name` are rejected when SOURCE contains key-block
+metadata. `--sha256` is an optional expected SHA-256 fingerprint of the
+normalized DER SubjectPublicKeyInfo; it requires SOURCE to yield exactly one
+key. For a URL, TLS certificate verification stays enabled, only HTTPS is
+accepted (including redirects), response size is limited to 2 MiB, and an
+import without `--sha256` emits a warning. The user supplies the official URL;
+Synopsys and Cadence pages that require login are not scraped.
+
+Registration stores:
+
+```text
+vendor-keys/
+  registry.json
+  keyring.toml
+  keys/<owner>-<key-name>-<fingerprint-prefix>.pem
+```
+
+- `keys/` contains normalized SubjectPublicKeyInfo PEM files;
+- `registry.json` is schema version 1 and records, for each key, owner, key
+  name, RSA bits, SHA-256 of the DER SubjectPublicKeyInfo, relative PEM path,
+  source kind, vendor, local path or URL, and UTC import time;
+- `keyring.toml` is generated with the same schema accepted by `encrypt
+  --keyring` and relative paths into `keys/`.
+
+The registry directory is tool-managed. Fetching or importing an owner/name
+pair with the same fingerprint is idempotent. A different fingerprint for an
+existing owner/name is rejected unless `--force` is supplied, in which case the
+new key replaces the old entry. The registry is written atomically and a failed
+registration must not leave a key file referenced by a missing or stale
+entry. No private key is accepted or stored by the registry. A recorded
+fingerprint proves content identity, not vendor authenticity; users must obtain
+material from an official source.
+
+`keys list` shows registered metadata without key payloads. Registry files
+contain public material only.
+
+### 3.3 Keyring file
 
 The encrypt keyring is TOML:
 
@@ -127,7 +206,7 @@ permits smaller keys for interoperability with legacy recipients while issuing a
 warning. Generated keys must be at least 2048 bits. Decryption accepts legacy
 keys and issues a warning when they are used.
 
-### 3.3 Library interface
+### 3.4 Library interface
 
 Public API:
 
@@ -184,6 +263,10 @@ The package is split by responsibility:
 - `crypto.py`: RSA key loading/generation, PKCS#1 v1.5 wrapping, AES-CBC
   encryption/decryption, and random material generation;
 - `keyring.py`: TOML keyring parsing and path/metadata validation;
+- `key_sources.py`: extraction and normalization of public keys from pragma
+  blocks, raw key files, and HTTPS responses;
+- `vendor_registry.py`: vendor catalog, local tool discovery, registry
+  persistence, and generated keyring output;
 - `api.py`: high-level protect/unprotect/inspect behavior and input policy;
 - `models.py`: immutable public and internal data models;
 - `errors.py`: typed exceptions;
@@ -280,7 +363,47 @@ decrypted content. The operation is all-or-nothing. Text outside envelopes is
 preserved. Unsupported or malformed pragma regions fail before any output is
 written.
 
-## 7. Decryption and key selection
+## 7. Vendor key discovery and import
+
+The vendor catalog owns owner-independent discovery facts: environment
+variables, executable names, and relative public-key directory layouts. It
+does not contain vendor key bytes or owner/key-name defaults for raw key files.
+Metadata for registered recipients always comes from the vendor pragma block
+or explicit import arguments.
+
+Vivado discovery recognizes `data/pubkey` beneath the version directory named
+by `XILINX_VIVADO`, a bounded set of `Vivado/<version>` and
+`<version>/Vivado` layouts below an explicit tool root, or `data/pubkey`
+beneath the root beside a `vivado` executable found on `PATH`.
+Questa/ModelSim discovery recognizes `keyring` beneath `QUESTA_HOME`,
+`MODELSIM`, `MODEL_TECH`, ancestors of a `vsim` executable on `PATH`, or the
+explicit tool root. Quartus discovery recognizes
+`quartus/common/misc/public_keys` or `common/misc/public_keys` beneath
+`QUARTUS_ROOTDIR`, ancestors of a `quartus_sh` executable on `PATH`, or the
+explicit tool root. Directory searches use bounded globs and do not recurse
+without limit.
+
+Tool key directories may contain unrelated files. A candidate file must be a
+regular, non-symlink file no larger than 2 MiB and valid UTF-8 text. Files that
+yield no recognizable key material are skipped. A candidate that clearly
+contains malformed key-block syntax, a non-RSA method, or an invalid RSA key
+fails discovery so a corrupted vendor key is not silently ignored. Parsed keys
+are deduplicated by normalized fingerprint within one fetch.
+
+The HTTP importer uses an injectable opener for tests but production calls use
+the standard library with normal TLS verification and a fixed timeout. It
+checks the final URL scheme after redirects, enforces the size limit while
+reading, decodes UTF-8, and runs the same block/raw-key extraction and RSA
+validation as file import.
+
+Registration validates owner/key-name metadata before writing, computes the
+fingerprint from the normalized DER SubjectPublicKeyInfo, creates a
+filesystem-safe key basename, and writes files through temporary siblings and
+atomic replacement. Key files are written before the registry index and
+generated keyring. On failure, newly created files from that operation are
+removed and pre-existing registry content is left intact.
+
+## 8. Decryption and key selection
 
 For each envelope, supplied private keys are tried against each key block. A
 raw RSA decrypt that yields the expected session-key length produces a
@@ -295,7 +418,7 @@ matches are rejected.
 Private keys are never written to disk by the tool, included in inspect output,
 or copied into generated files.
 
-## 8. Tests and verification
+## 9. Tests and verification
 
 Tests use pytest and include:
 
@@ -314,6 +437,19 @@ Tests use pytest and include:
   protection;
 - keyring resolution, metadata validation, public-key format support, legacy
   key policy, key generation, and file permission checks where supported;
+- key-block extraction with vendor-style Verilog/VHDL pragmas, raw PEM and DER
+  base64 keys, metadata override rules, SHA-256 pinning, and malformed-block
+  rejection;
+- vendor discovery for each supported layout through explicit roots,
+  environment variables, and fake `PATH` executables, including unrelated
+  files, symlink/non-text/oversized rejection, duplicates, missing tool roots,
+  and key-name filtering;
+- mocked HTTPS import for TLS-only/redirect policy, size limit, timeouts, and
+  conversion failures, plus real CLI discovery/registration against fixture
+  tool trees;
+- registry idempotency, owner/name conflict handling with and without `--force`,
+  provenance and fingerprint records, generated keyring usability with
+  `encrypt`, atomic failure behavior, and absence of private material;
 - CLI success/failure behavior, default paths, overwrite protection,
   all-or-nothing writes, JSON inspection, and secret-free error messages;
 - an OpenSSL interoperability test that decrypts a generated V1 envelope
