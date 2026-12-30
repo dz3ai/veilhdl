@@ -43,3 +43,23 @@ class Recipient:
         validate_key_identity(self.key_owner, self.key_name)
         if not isinstance(self.public_key, RSAPublicKey):
             raise PolicyError("recipient public key must be an RSA public key")
+
+
+@dataclass(frozen=True)
+class KeyBlockInfo:
+    key_owner: str
+    key_name: str
+    key_method: str
+    payload_bytes: int
+
+
+@dataclass(frozen=True)
+class EnvelopeInfo:
+    index: int
+    start_line: int
+    end_line: int
+    version: int
+    data_method: str
+    encrypt_agent: str | None
+    key_blocks: tuple[KeyBlockInfo, ...]
+    data_bytes: int

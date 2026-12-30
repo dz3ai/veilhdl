@@ -27,7 +27,9 @@ _PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 _KIND_RE = re.compile(
-    r"^(begin_protected|end_protected|key_block|data_block|key_public_key|begin|end)(?=$|[,\s])",
+    r"^(begin_protected|end_protected|key_block|data_block|key_public_key|begin|end|"
+    r"begin_commonblock|end_commonblock|begin_toolblock|end_toolblock|rights_block|"
+    r"begin_license|end_license)(?=$|[,\s])",
     re.IGNORECASE,
 )
 _IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
