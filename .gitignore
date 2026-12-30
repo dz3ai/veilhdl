@@ -3,6 +3,9 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest-tmp/
+.test-work/
+.acl-repair/
 .ruff_cache/
 *.egg-info/
 dist/
