@@ -12,6 +12,15 @@ class Language(StrEnum):
     VERILOG = "verilog"
     VHDL = "vhdl"
 
+    @classmethod
+    def from_suffix(cls, suffix: str) -> Language | None:
+        normalized = suffix.lower()
+        if normalized in {".v", ".sv", ".vh", ".svh"}:
+            return cls.VERILOG
+        if normalized in {".vhd", ".vhdl", ".vhdp"}:
+            return cls.VHDL
+        return None
+
 
 def validate_key_identity(owner: str, name: str) -> tuple[str, str]:
     for label, value in (("key owner", owner), ("key name", name)):
