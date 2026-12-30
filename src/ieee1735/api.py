@@ -35,7 +35,7 @@ def _validate_recipients(recipients: Sequence[Recipient], allow_legacy_rsa: bool
         )
         if not allow_legacy_rsa:
             raise PolicyError(
-                f"recipient RSA key below {_MIN_RSA_BITS} bits: {identities}; "
+                f"legacy RSA recipient key below {_MIN_RSA_BITS} bits: {identities}; "
                 "use allow_legacy_rsa=True only for legacy interoperability"
             )
         warnings.warn(
