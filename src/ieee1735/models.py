@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+
+from .errors import PolicyError
+
+
+class Language(StrEnum):
+    VERILOG = "verilog"
+    VHDL = "vhdl"
+
+
+def validate_key_identity(owner: str, name: str) -> tuple[str, str]:
+    for label, value in (("key owner", owner), ("key name", name)):
+        if not isinstance(value, str):
+            raise PolicyError(f"{label} must be a string")
+        if not value.strip():
+            raise PolicyError(f"{label} must not be empty")
+        if '"' in value or any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise PolicyError(f"{label} must not contain double quotes or control characters")
+    return owner, name
+
+
+@dataclass(frozen=True)
+class Recipient:
+    key_owner: str
+    key_name: str
+    public_key: RSAPublicKey
+
+    def __post_init__(self) -> None:
+        validate_key_identity(self.key_owner, self.key_name)
+        if not isinstance(self.public_key, RSAPublicKey):
+            raise PolicyError("recipient public key must be an RSA public key")
