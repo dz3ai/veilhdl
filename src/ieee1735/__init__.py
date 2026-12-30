@@ -1,4 +1,5 @@
 from ._version import __version__
+from .api import inspect_protected, protect, unprotect
 from .errors import (
     DecryptionError,
     IEEE1735Error,
@@ -23,4 +24,7 @@ __all__ = [
     "Recipient",
     "RegistryError",
     "UnsupportedFeatureError",
+    "inspect_protected",
+    "protect",
+    "unprotect",
 ]
