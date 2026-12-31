@@ -117,6 +117,32 @@ def test_already_protected_and_invalid_plaintext_markers_are_rejected(rsa_keys):
         protect("`pragma protect begin_protected\n", [recipient], language=Language.VERILOG)
 
 
+def test_bom_prefixed_envelope_is_recognized_and_not_encrypted_again(rsa_keys):
+    recipient = _recipient(rsa_keys)
+    protected = protect("secret;\n", [recipient], language=Language.VERILOG)
+    bommed = "\ufeff" + protected
+
+    infos = inspect_protected(bommed)
+    assert len(infos) == 1 and infos[0].version == 1
+    assert unprotect(bommed, [rsa_keys[0]]) == "secret;\n"
+    with pytest.raises(PolicyError):
+        protect(bommed, [recipient], language=Language.VERILOG)
+
+
+def test_bom_with_partial_markers_preserves_outer_bom_and_strips_marker_line_bom(rsa_keys):
+    recipient = _recipient(rsa_keys)
+    outer_without_bom = "module top;\n`pragma protect begin\nwire hidden;\n`pragma protect end\nendmodule\n"
+    with_outer_bom = "\ufeff" + outer_without_bom
+    protected = protect(with_outer_bom, [recipient], language=Language.VERILOG)
+    assert protected.startswith("\ufeffmodule top;\n")
+    assert unprotect(protected, [rsa_keys[0]]) == ("\ufeffmodule top;\nwire hidden;\nendmodule\n")
+
+    with_marker_bom = "\ufeff`pragma protect begin\nsecret;\n`pragma protect end\n"
+    protected = protect(with_marker_bom, [recipient], language=Language.VERILOG)
+    assert protected.startswith("`pragma protect begin_protected")
+    assert unprotect(protected, [rsa_keys[0]]) == "secret;\n"
+
+
 def test_recipient_and_option_validation(rsa_keys):
     recipient = _recipient(rsa_keys)
     with pytest.raises(PolicyError):

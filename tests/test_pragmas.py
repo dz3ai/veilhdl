@@ -58,6 +58,12 @@ def test_trailing_block_keyword_after_combined_assignments():
     assert vhdl.values["key_keyowner"] == "Siemens"
 
 
+@pytest.mark.parametrize("unsafe", ["\u0085", "\u009b", "\u2028", "\u2029", "\u200b", "\ufeff"])
+def test_quoted_pragma_values_reject_unsafe_unicode(unsafe):
+    with pytest.raises(PragmaSyntaxError):
+        parse_protect_line(f'`pragma protect key_keyowner = "bad{unsafe}name"')
+
+
 @pytest.mark.parametrize(
     "line",
     [

@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from .safety import has_unsafe_control_or_separator
+
 
 class PragmaSyntaxError(ValueError):
     """Low-level protect pragma syntax could not be parsed."""
@@ -38,7 +40,12 @@ _NO_ASSIGNMENT_KINDS = {"begin_protected", "end_protected", "begin", "end"}
 
 
 def iter_lines(text: str) -> tuple[Line, ...]:
-    """Return lines with exact offsets; content excludes only the line ending."""
+    """Return lines with exact offsets.
+
+    Content excludes only the line ending. A single file-leading UTF-8 BOM is
+    hidden from directive matching while offsets continue to cover the original
+    text, so surrounding BOM-prefixed text is preserved on replacement.
+    """
     lines: list[Line] = []
     offset = 0
     for raw in text.splitlines(keepends=True):
@@ -48,6 +55,8 @@ def iter_lines(text: str) -> tuple[Line, ...]:
             content = raw[:-1]
         else:
             content = raw
+        if offset == 0 and content.startswith("\ufeff"):
+            content = content[1:]
         lines.append(Line(offset, offset + len(raw), content))
         offset += len(raw)
     return tuple(lines)
@@ -85,8 +94,10 @@ class _AssignmentParser:
             self.index += 1
             if char == '"':
                 return "".join(chars)
-            if char in "\r\n" or ord(char) < 32 or ord(char) == 127:
-                raise PragmaSyntaxError("quoted pragma strings cannot contain control characters")
+            if has_unsafe_control_or_separator(char):
+                raise PragmaSyntaxError(
+                    "quoted pragma strings cannot contain control or separator characters"
+                )
             if char == "\\":
                 if self.index >= len(self.text):
                     raise PragmaSyntaxError("unterminated escape in quoted string")

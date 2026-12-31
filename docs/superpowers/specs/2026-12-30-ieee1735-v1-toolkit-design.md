@@ -2,7 +2,7 @@
 
 Date: 2026-12-30
 
-Status: Revised for vendor-key acquisition, awaiting approval
+Status: Approved and implemented (V1 profile)
 
 ## 1. Goal and scope
 
@@ -101,6 +101,7 @@ Defaults:
 - `encrypt`: output `<stem>.protected<suffix>`, AES-128-CBC, Base64 line length
   76, language inferred from the input suffix;
 - `decrypt`: output `<stem>.decrypted<suffix>`;
+- decrypted plaintext output is written with mode `0600` on POSIX systems;
 - vendor key registry: `--registry-dir` defaults to `vendor-keys` in the
   current directory;
 - all file-writing commands refuse to overwrite an existing output unless
@@ -306,8 +307,8 @@ Rules:
 
 - generated output uses one directive per property line and LF newlines;
 - `key_keyowner` and `key_keyname` come from the recipient configuration and
-  are escaped as ordinary double-quoted pragma string values (double quotes and
-  control characters are rejected, so no escape processing is needed);
+  are escaped as ordinary double-quoted pragma string values; double quotes,
+  Unicode control/format characters, and line/paragraph separators are rejected;
 - `key_method` is `rsa` and `data_method` is lowercase
   `aes128-cbc`, `aes192-cbc`, or `aes256-cbc`;
 - the key block payload is the raw RSA ciphertext of the session key;
@@ -326,6 +327,11 @@ Rules:
 Parsing accepts common formatting variants while keeping strict cryptographic
 validation: directives may combine comma-separated assignments, whitespace
 around tokens is ignored, and algorithm names are matched case-insensitively.
+A block keyword such as `key_public_key` may also appear at the end of a combined
+assignment line. A single file-leading UTF-8 BOM is hidden from directive matching
+while source offsets continue to cover the original text. Duplicate semantic
+properties within their scope and unsafe Unicode control/format/separator
+characters are rejected; per-key metadata may repeat across separate key blocks.
 Version, algorithm, encoding, structure, Base64, declared byte lengths, block
 lengths, PKCS#7 padding, and required fields are validated. Unknown directives
 inside an envelope are rejected rather than ignored, so unsupported rights or
@@ -357,6 +363,9 @@ For a new encryption, if any canonical marker pair is found:
 If no marker pair exists, the complete input is encrypted as one envelope.
 Input containing any existing `begin_protected` envelope is rejected rather
 than double-encrypted, whether or not marker pairs are also present.
+A single file-leading UTF-8 BOM is ignored for directive and marker matching,
+while offsets still cover the original text. A BOM outside a protected region
+is preserved; one on a replaced marker line is removed with that marker.
 
 For decryption, every supported V1 envelope in the document is replaced by its
 decrypted content. The operation is all-or-nothing. Text outside envelopes is
@@ -391,17 +400,19 @@ fails discovery so a corrupted vendor key is not silently ignored. Parsed keys
 are deduplicated by normalized fingerprint within one fetch.
 
 The HTTP importer uses an injectable opener for tests but production calls use
-the standard library with normal TLS verification and a fixed timeout. It
-checks the final URL scheme after redirects, enforces the size limit while
-reading, decodes UTF-8, and runs the same block/raw-key extraction and RSA
-validation as file import.
+the standard library with normal TLS verification, a redirect handler that refuses
+non-HTTPS targets before following them, and a fixed timeout. It also checks the
+final URL scheme after redirects, enforces the size limit while reading, decodes
+UTF-8, and runs the same block/raw-key extraction and RSA validation as file import.
 
 Registration validates owner/key-name metadata before writing, computes the
 fingerprint from the normalized DER SubjectPublicKeyInfo, creates a
 filesystem-safe key basename, and writes files through temporary siblings and
 atomic replacement. Key files are written before the registry index and
 generated keyring. On failure, newly created files from that operation are
-removed and pre-existing registry content is left intact.
+removed and pre-existing registry content is left intact. Updates to one registry
+directory are atomic per operation but are not serialized against concurrent
+writers; callers sharing a registry must serialize fetch/import commands externally.
 
 ## 8. Decryption and key selection
 

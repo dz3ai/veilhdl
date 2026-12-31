@@ -41,11 +41,12 @@ def test_aes_rejects_invalid_payload_lengths(payload):
         crypto.decrypt_payload(payload, "aes128-cbc", b"k" * 16)
 
 
-def test_aes_rejects_tampered_ciphertext(rsa_keys):
+def test_aes_invalid_padding_is_rejected_deterministically(rsa_keys):
     session_key, payload = crypto.encrypt_payload(b"secret;\n", "aes128-cbc")
-    tampered = payload[:-1] + bytes([payload[-1] ^ 1])
+    tampered = bytearray(payload)
+    tampered[-17] ^= 1
     with pytest.raises(ValueError):
-        crypto.decrypt_payload(tampered, "aes128-cbc", session_key)
+        crypto.decrypt_payload(bytes(tampered), "aes128-cbc", session_key)
 
 
 def test_rsa_wrap_and_candidate_decryption(rsa_keys):

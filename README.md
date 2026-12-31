@@ -115,6 +115,10 @@ vendor-keys/
   keys/<owner>-<key-name>-<fingerprint-prefix>.pem
 ```
 
+Registry updates use atomic file replacement, but concurrent `keys fetch`/`keys import`
+processes targeting the same registry directory are not serialized. Run registration
+commands sequentially for a shared registry directory.
+
 The generated `keyring.toml` can be used directly:
 
 ```powershell
@@ -193,13 +197,25 @@ not decrypt or claim integrity.
   markers are `` `protect begin`` / `` `protect end``. Marker lines must contain only
   the directive, and each pair must be balanced, non-empty, and non-nested.
 - Input that already contains a protected envelope is rejected rather than encrypted
-  twice.
+  twice. A single leading UTF-8 BOM is hidden from directive matching while its source
+  offset is preserved, so BOM-prefixed envelopes and marker lines are recognized.
+  A BOM outside a protected region is preserved; one on a replaced marker line is
+  removed with that marker.
+- Duplicate semantic properties (`version`, `data_method`, key metadata, or pending
+  `encoding`) are rejected. Per-key metadata may repeat only for separate key blocks.
+  An unsupported value cannot be masked by repeating the property with a supported one.
+- Key identities and quoted pragma metadata reject Unicode control, format, and
+  line/paragraph-separator characters in addition to ASCII controls. Invalid metadata
+  is not printed by `inspect` or other CLI commands.
 - All envelopes in a document must decrypt successfully before `unprotect` returns.
 - Unknown directives inside a protected envelope are rejected. Safe descriptive
   fields such as `author` and `comment` are tolerated.
 - Private keys must be unencrypted PEM PKCS#8 or PKCS#1 RSA keys. Keys below 2048 bits
   are denied for encryption by default; `--allow-legacy-rsa` enables them with a
   warning for legacy interoperability.
+- On POSIX systems, generated private keys and decrypted plaintext outputs are created
+  with mode `0600`; protected outputs and public keys use `0644`. Windows permissions
+  follow the platform's file-system behavior.
 
 ## Security
 

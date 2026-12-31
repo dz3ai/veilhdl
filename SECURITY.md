@@ -35,6 +35,13 @@ key is wrapped with RSAES-PKCS1-v1_5, and the payload is encrypted with AES-CBC.
   keys. Store them with restrictive filesystem permissions, never commit them, and
   never include private keys in encrypted source deliveries. The tool does not print
   private keys, session keys, or decrypted content on failure.
+- **Registry concurrency.** Registry updates are atomic for one operation, but the
+  registry directory does not currently use a cross-process lock. Do not run
+  concurrent fetch/import commands against the same registry directory; serialize them
+  externally if multiple jobs share a workspace.
+- **Metadata hardening is not a substitute for integrity.** Control/format characters
+  and Unicode separators are rejected in pragma strings and key identities so malformed
+  metadata is not echoed to terminals. V1 ciphertext itself remains unauthenticated.
 
 ## Operational guidance
 
@@ -54,4 +61,5 @@ The CLI validates paths before writing, refuses to overwrite existing outputs wi
 `--force`, and uses temporary sibling files followed by replacement. Multi-file writes
 attempt rollback if a replacement fails. A process or filesystem failure during a
 rollback can still leave an intermediate state; keep version control or backups when
-overwriting valuable files.
+overwriting valuable files. On POSIX systems, decrypted plaintext outputs are written
+with mode `0600` so recovered HDL is not made world-readable by a fixed `0644` mode.

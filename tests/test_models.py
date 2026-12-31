@@ -23,3 +23,12 @@ def test_recipient_validates_identity_and_key_type():
     with pytest.raises(PolicyError):
         Recipient("Vendor", "name", object())
     assert validate_key_identity(" Cadence ", " KEY ") == (" Cadence ", " KEY ")
+
+
+@pytest.mark.parametrize("unsafe", ["\u0085", "\u009b", "\u2028", "\u2029", "\u200b", "\ufeff"])
+def test_recipient_rejects_unsafe_unicode_metadata(rsa_keys, unsafe):
+    key = rsa_keys[0].public_key()
+    with pytest.raises(PolicyError):
+        Recipient("Vendor" + unsafe, "name", key)
+    with pytest.raises(PolicyError):
+        Recipient("Vendor", "name" + unsafe, key)

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from ieee1735 import Language, protect, unprotect
+from ieee1735 import Language, protect, unprotect, vendor_registry
 from ieee1735.crypto import public_key_fingerprint, public_key_pem
 from ieee1735.errors import DecryptionError, KeySourceError, RegistryError
 from ieee1735.key_sources import MAX_SOURCE_BYTES, KeyCandidate, resolve_imported_keys
@@ -334,3 +334,71 @@ def test_registry_lists_multiple_and_preserves_order(rsa_keys, tmp_path):
     assert [entry.key_name for entry in entries] == ["KEY-A", "KEY-B"]
     recipients = load_keyring(registry / "keyring.toml")
     assert [recipient.key_name for recipient in recipients] == ["KEY-A", "KEY-B"]
+
+
+@pytest.mark.parametrize("failing_name", ["registry.json", "keyring.toml"])
+def test_registry_index_write_failure_rolls_back(rsa_keys, tmp_path, monkeypatch, failing_name):
+    registry = tmp_path / "registry"
+    register_keys(registry, [_candidate(rsa_keys[0], name="KEY-A")], now=T1)
+    old_registry = (registry / "registry.json").read_bytes()
+    old_keyring = (registry / "keyring.toml").read_bytes()
+    old_entries = list_registered_keys(registry)
+    old_files = {path.relative_to(registry).as_posix() for path in registry.rglob("*") if path.is_file()}
+    real_replace = vendor_registry.os.replace
+    failed = {"done": False}
+
+    def flaky_replace(source, destination):
+        destination_path = Path(destination)
+        if (
+            not failed["done"]
+            and destination_path.name == failing_name
+            and destination_path.parent.resolve() == registry.resolve()
+        ):
+            failed["done"] = True
+            raise OSError("simulated index write failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(vendor_registry.os, "replace", flaky_replace)
+    with pytest.raises(RegistryError):
+        register_keys(registry, [_candidate(rsa_keys[1], name="KEY-B")], now=T2)
+
+    assert (registry / "registry.json").read_bytes() == old_registry
+    assert (registry / "keyring.toml").read_bytes() == old_keyring
+    assert list_registered_keys(registry) == old_entries
+    current_files = {path.relative_to(registry).as_posix() for path in registry.rglob("*") if path.is_file()}
+    assert current_files == old_files
+
+
+def test_registry_second_key_write_failure_rolls_back(rsa_keys, tmp_path, monkeypatch):
+    registry = tmp_path / "registry"
+    register_keys(registry, [_candidate(rsa_keys[0], name="KEY-A")], now=T1)
+    old_registry = (registry / "registry.json").read_bytes()
+    old_keyring = (registry / "keyring.toml").read_bytes()
+    old_files = {path.relative_to(registry).as_posix() for path in registry.rglob("*") if path.is_file()}
+    real_write = vendor_registry._atomic_write_file
+    key_file_calls = 0
+
+    def flaky_write(path, data, mode=0o644):
+        nonlocal key_file_calls
+        if path.parent.name == "keys":
+            key_file_calls += 1
+            if key_file_calls == 2:
+                raise OSError("simulated second key write failure")
+        return real_write(path, data, mode)
+
+    monkeypatch.setattr(vendor_registry, "_atomic_write_file", flaky_write)
+    with pytest.raises(RegistryError):
+        register_keys(
+            registry,
+            [
+                _candidate(rsa_keys[1], name="KEY-B"),
+                _candidate(rsa_keys[2], name="KEY-C"),
+            ],
+            now=T2,
+        )
+
+    assert (registry / "registry.json").read_bytes() == old_registry
+    assert (registry / "keyring.toml").read_bytes() == old_keyring
+    assert [entry.key_name for entry in list_registered_keys(registry)] == ["KEY-A"]
+    current_files = {path.relative_to(registry).as_posix() for path in registry.rglob("*") if path.is_file()}
+    assert current_files == old_files

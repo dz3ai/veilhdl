@@ -131,6 +131,34 @@ def _finish_key_block(
     )
 
 
+def _ingest_key_properties(
+    properties: dict[str, Any],
+    values: dict[str, Any],
+    line_number: int,
+) -> None:
+    for name, value in values.items():
+        if name not in _KEY_PROPERTIES:
+            continue
+        if name in properties:
+            raise KeySourceError(f"duplicate {name} before key_public_key near line {line_number}")
+        if name in {"key_keyowner", "key_keyname"}:
+            if not isinstance(value, str) or not value.strip():
+                raise KeySourceError(f"invalid {name} near line {line_number}")
+            try:
+                validate_key_identity(value, "placeholder")
+            except PolicyError as exc:
+                raise KeySourceError(f"invalid {name} near line {line_number}: {exc}") from exc
+            properties[name] = value
+        elif name == "key_method":
+            if not isinstance(value, str) or value.lower() != "rsa":
+                raise KeySourceError(f"unsupported key_method {value!r} near line {line_number}")
+            properties[name] = "rsa"
+        elif name == "encoding":
+            if not isinstance(value, dict):
+                raise KeySourceError(f"key_public_key encoding must be a tuple near line {line_number}")
+            properties[name] = value
+
+
 def extract_public_key_blocks(text: str) -> tuple[ExtractedKey, ...]:
     if not isinstance(text, str):
         raise TypeError("key source must be text")
@@ -180,17 +208,13 @@ def extract_public_key_blocks(text: str) -> tuple[ExtractedKey, ...]:
         if in_protected:
             continue
         if kind == "key_public_key":
-            for name, value in directive.values.items():
-                if name in _KEY_PROPERTIES:
-                    properties[name] = value
+            _ingest_key_properties(properties, directive.values, line_number)
             collecting = []
             collecting_encoding = properties.pop("encoding", None)
             continue
         if kind is not None:
             continue
-        for name, value in directive.values.items():
-            if name in _KEY_PROPERTIES:
-                properties[name] = value
+        _ingest_key_properties(properties, directive.values, line_number)
 
     finish(len(iter_lines(text)))
 

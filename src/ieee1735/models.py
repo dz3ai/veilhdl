@@ -6,6 +6,7 @@ from enum import StrEnum
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 
 from .errors import PolicyError
+from .safety import has_unsafe_control_or_separator
 
 
 class Language(StrEnum):
@@ -28,8 +29,10 @@ def validate_key_identity(owner: str, name: str) -> tuple[str, str]:
             raise PolicyError(f"{label} must be a string")
         if not value.strip():
             raise PolicyError(f"{label} must not be empty")
-        if '"' in value or any(ord(char) < 32 or ord(char) == 127 for char in value):
-            raise PolicyError(f"{label} must not contain double quotes or control characters")
+        if '"' in value or has_unsafe_control_or_separator(value):
+            raise PolicyError(
+                f"{label} must not contain double quotes, control characters, or Unicode separators"
+            )
     return owner, name
 
 

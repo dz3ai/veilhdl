@@ -188,6 +188,52 @@ def test_reject_unsupported_and_malformed_envelopes(rsa_keys, mutate, error):
         parse_document(mutate(text))
 
 
+def test_duplicate_and_masked_semantic_properties_are_rejected(rsa_keys):
+    text = _encrypted(rsa_keys)
+    prefix = "`pragma protect "
+    version_line = prefix + "version = 1\n"
+    method_line = prefix + 'data_method = "aes128-cbc"\n'
+    key_owner_line = prefix + 'key_keyowner = "Vendor A"\n'
+    key_name_line = prefix + 'key_keyname = "A-RSA-1"\n'
+    key_method_line = prefix + 'key_method = "rsa"\n'
+    encoding_line = next(line for line in text.splitlines() if "encoding = (enctype" in line) + "\n"
+
+    duplicate_cases = [
+        (version_line, version_line + version_line),
+        (method_line, method_line + method_line),
+        (key_owner_line, key_owner_line + key_owner_line),
+        (key_name_line, key_name_line + key_name_line),
+        (key_method_line, key_method_line + key_method_line),
+        (encoding_line, encoding_line + encoding_line),
+    ]
+    for original, replacement in duplicate_cases:
+        with pytest.raises(MalformedEnvelopeError):
+            parse_document(text.replace(original, replacement, 1))
+
+    masked_cases = [
+        (version_line, prefix + "version = 2\n" + version_line),
+        (method_line, prefix + 'data_method = "des-cbc"\n' + method_line),
+        (key_method_line, prefix + 'key_method = "oaep"\n' + key_method_line),
+    ]
+    for original, replacement in masked_cases:
+        with pytest.raises(UnsupportedFeatureError):
+            parse_document(text.replace(original, replacement, 1))
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement"),
+    [
+        ('encrypt_agent = "ieee1735"', 'encrypt_agent = "bad\u009b"'),
+        ('key_keyowner = "Vendor A"', 'key_keyowner = "Vendor\u009bA"'),
+        ('key_keyname = "A-RSA-1"', 'key_keyname = "A\u200bRSA-1"'),
+    ],
+)
+def test_untrusted_metadata_with_unsafe_unicode_is_rejected(rsa_keys, original, replacement):
+    text = _encrypted(rsa_keys)
+    with pytest.raises(MalformedEnvelopeError):
+        parse_document(text.replace(original, replacement, 1))
+
+
 def test_decryption_failures_are_typed_and_do_not_reveal_plaintext(rsa_keys):
     envelope = parse_document(_encrypted(rsa_keys))[0]
     with pytest.raises(DecryptionError) as wrong_key:
@@ -195,8 +241,8 @@ def test_decryption_failures_are_typed_and_do_not_reveal_plaintext(rsa_keys):
     assert "Vendor A" in str(wrong_key.value)
     assert "module secret" not in str(wrong_key.value)
 
-    first = bytearray(envelope.data)
-    first[16] ^= 1
+    tampered_data = bytearray(envelope.data)
+    tampered_data[-17] ^= 1
     tampered = type(envelope)(
         start=envelope.start,
         end=envelope.end,
@@ -206,7 +252,7 @@ def test_decryption_failures_are_typed_and_do_not_reveal_plaintext(rsa_keys):
         data_method=envelope.data_method,
         encrypt_agent=envelope.encrypt_agent,
         key_blocks=envelope.key_blocks,
-        data=bytes(first),
+        data=bytes(tampered_data),
     )
     with pytest.raises(DecryptionError):
         decrypt_envelope(tampered, [rsa_keys[0]])

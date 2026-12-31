@@ -107,6 +107,29 @@ def test_same_fingerprint_requires_consistent_metadata(rsa_keys):
         extract_public_key_blocks(conflicting)
 
 
+def test_duplicate_and_masked_key_source_metadata_are_rejected(rsa_keys):
+    encoded = base64.b64encode(_der(rsa_keys[0].public_key())).decode("ascii")
+    payload = "`pragma protect key_public_key\n" + encoded + "\n"
+    cases = [
+        '`pragma protect key_keyowner="V"\n'
+        '`pragma protect key_keyowner="W"\n'
+        '`pragma protect key_keyname="K"\n'
+        '`pragma protect key_method="rsa"\n' + payload,
+        '`pragma protect key_keyowner="V"\n'
+        '`pragma protect key_keyname="K"\n'
+        '`pragma protect key_method="oaep"\n'
+        '`pragma protect key_method="rsa"\n' + payload,
+        '`pragma protect key_keyowner="V"\n'
+        '`pragma protect key_keyname="K"\n'
+        '`pragma protect key_method="rsa"\n'
+        '`pragma protect encoding = (enctype = "base64")\n'
+        '`pragma protect encoding = (enctype = "base64")\n' + payload,
+    ]
+    for source in cases:
+        with pytest.raises(KeySourceError):
+            extract_public_key_blocks(source)
+
+
 @pytest.mark.parametrize(
     "source",
     [

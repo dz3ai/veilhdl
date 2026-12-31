@@ -143,8 +143,8 @@ def _read_text(path: Path) -> str:
         raise ValueError(f"input {path} is not valid UTF-8") from exc
 
 
-def _write_text(path: Path, text: str, force: bool) -> None:
-    write_files_atomic({path: (text.encode("utf-8"), 0o644)}, force)
+def _write_text(path: Path, text: str, force: bool, mode: int = 0o644) -> None:
+    write_files_atomic({path: (text.encode("utf-8"), mode)}, force)
 
 
 def _read_private_key(path: Path):
@@ -217,7 +217,7 @@ def _cmd_decrypt(args: argparse.Namespace) -> int:
         plaintext = unprotect(source, keys)
     for item in caught:
         print(f"warning: {item.message}", file=sys.stderr)
-    _write_text(output_path, plaintext, args.force)
+    _write_text(output_path, plaintext, args.force, mode=0o600)
     print(f"Wrote {output_path}")
     return 0
 

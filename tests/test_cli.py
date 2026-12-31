@@ -1,6 +1,10 @@
 import base64
 import json
+import os
+import shutil
+import subprocess
 
+import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -256,6 +260,46 @@ def test_cli_keys_fetch_registers_and_encrypts(tmp_path, monkeypatch, capsys, rs
     listed = json.loads(capsys.readouterr().out)
     assert listed["keys"][0]["fingerprint_sha256"] == public_key_fingerprint(rsa_keys[0].public_key())
     assert main(["keys", "fetch", "--vendor", "amd", "--tool-root", str(tmp_path / "missing")]) == 2
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits are not meaningful on Windows")
+def test_cli_decrypted_output_is_private(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _write_keypair(tmp_path, "a", rsa.generate_private_key(65537, 2048))
+    _write_keyring(tmp_path, "A", "A", "a-public.pem")
+    (tmp_path / "secret.v").write_bytes(b"module secret; endmodule\n")
+    assert main(["encrypt", "secret.v", "--keyring", "keyring.toml"]) == 0
+    assert main(["decrypt", "secret.protected.v", "--key", "a-private.pem"]) == 0
+    assert ((tmp_path / "secret.protected.decrypted.v").stat().st_mode & 0o777) == 0o600
+
+
+def test_installed_console_script_quickstart(tmp_path):
+    executable = shutil.which("ieee1735")
+    assert executable is not None
+
+    def run(*arguments):
+        completed = subprocess.run(
+            [executable, *map(str, arguments)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert completed.returncode == 0, completed.stderr
+        return completed
+
+    assert "ieee1735" in run("--version").stdout
+    run("keygen", "--bits", "2048", "--prefix", "demo")
+    _write_keyring(tmp_path, "Demo", "DEMO-RSA-1", "demo-public.pem")
+    source = b"module top;\n`pragma protect begin\nwire hidden;\n`pragma protect end\nendmodule\n"
+    (tmp_path / "top.v").write_bytes(source)
+    run("encrypt", "top.v", "--keyring", "keyring.toml")
+    inspected = json.loads(run("inspect", "top.protected.v", "--json").stdout)
+    assert inspected["envelopes"][0]["key_blocks"][0]["key_owner"] == "Demo"
+    run("decrypt", "top.protected.v", "--key", "demo-private.pem")
+    assert (tmp_path / "top.protected.decrypted.v").read_bytes() == (
+        b"module top;\nwire hidden;\nendmodule\n"
+    )
 
 
 def test_cli_keys_import_file_and_url_with_pin(tmp_path, monkeypatch, capsys, rsa_keys):

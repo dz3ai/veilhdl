@@ -16,7 +16,7 @@ from .errors import (
     PolicyError,
     UnsupportedFeatureError,
 )
-from .models import EnvelopeInfo, KeyBlockInfo, Language, Recipient
+from .models import EnvelopeInfo, KeyBlockInfo, Language, Recipient, validate_key_identity
 from .pragmas import PragmaSyntaxError, iter_lines, parse_protect_line
 
 _SAFE_FIELDS = {"author", "author_info", "comment", "encrypt_agent_info"}
@@ -139,15 +139,43 @@ def _ingest(properties: dict[str, Any], values: dict[str, Any], line_number: int
         if key == "encoding":
             if not isinstance(value, dict):
                 raise MalformedEnvelopeError(f"encoding must be a parenthesized tuple at line {line_number}")
+            if "encoding" in properties:
+                raise MalformedEnvelopeError(f"duplicate encoding before block at line {line_number}")
             properties[key] = value
-        elif key in {
-            "version",
-            "data_method",
-            "encrypt_agent",
-            "key_keyowner",
-            "key_keyname",
-            "key_method",
-        }:
+        elif key == "version":
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise MalformedEnvelopeError(f"invalid version at line {line_number}")
+            if value != 1:
+                raise UnsupportedFeatureError(f"only IEEE 1735 version 1 is supported, got {value}")
+            if "version" in properties:
+                raise MalformedEnvelopeError(f"duplicate version at line {line_number}")
+            properties[key] = value
+        elif key == "data_method":
+            if not isinstance(value, str):
+                raise MalformedEnvelopeError(f"invalid data_method at line {line_number}")
+            normalized_method = crypto.normalize_data_method(value)
+            if "data_method" in properties:
+                raise MalformedEnvelopeError(f"duplicate data_method at line {line_number}")
+            properties[key] = normalized_method
+        elif key == "key_method":
+            if not isinstance(value, str):
+                raise MalformedEnvelopeError(f"invalid key_method at line {line_number}")
+            if value.lower() != "rsa":
+                raise UnsupportedFeatureError(f"unsupported key_method {value!r} at line {line_number}")
+            if "key_method" in properties:
+                raise MalformedEnvelopeError(f"duplicate key_method at line {line_number}")
+            properties[key] = "rsa"
+        elif key in {"key_keyowner", "key_keyname"}:
+            if not isinstance(value, str) or not value.strip():
+                raise MalformedEnvelopeError(f"invalid {key} at line {line_number}")
+            if key in properties:
+                raise MalformedEnvelopeError(f"duplicate {key} at line {line_number}")
+            properties[key] = value
+        elif key == "encrypt_agent":
+            if not isinstance(value, str):
+                raise MalformedEnvelopeError(f"invalid encrypt_agent at line {line_number}")
+            if "encrypt_agent" in properties:
+                raise MalformedEnvelopeError(f"duplicate encrypt_agent at line {line_number}")
             properties[key] = value
         else:
             raise UnsupportedFeatureError(
@@ -298,6 +326,12 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
                 _ingest(properties, directive.values, line_number)
                 owner = _required_text(properties, "key_keyowner", line_number)
                 name = _required_text(properties, "key_keyname", line_number)
+                try:
+                    validate_key_identity(owner, name)
+                except PolicyError as exc:
+                    raise MalformedEnvelopeError(
+                        f"invalid key identity inside protected envelope at line {line_number}: {exc}"
+                    ) from exc
                 method_value = _required_text(properties, "key_method", line_number)
                 if method_value.lower() != "rsa":
                     raise UnsupportedFeatureError(
