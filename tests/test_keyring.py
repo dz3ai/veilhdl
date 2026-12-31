@@ -5,9 +5,9 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from ieee1735.crypto import public_key_pem
-from ieee1735.errors import KeyringError
-from ieee1735.keyring import load_keyring
+from veilhdl.crypto import public_key_pem
+from veilhdl.errors import KeyringError
+from veilhdl.keyring import load_keyring
 
 
 def _write_keyring(directory, public_key="keys/vendor.pem", **overrides):

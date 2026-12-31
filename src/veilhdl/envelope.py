@@ -25,7 +25,7 @@ _BEGIN_LIKE_RE = re.compile(
     r"^[ \t]*(?:`pragma[ \t]+protect|`protect)[ \t]+begin_protected(?=$|[,\s])",
     re.IGNORECASE,
 )
-_ENCRYPT_AGENT = "ieee1735"
+_ENCRYPT_AGENT = "veilhdl"
 
 
 @dataclass(frozen=True)

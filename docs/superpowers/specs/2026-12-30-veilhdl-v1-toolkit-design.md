@@ -1,8 +1,8 @@
-# IEEE 1735 V1 Python Toolkit Design
+# VeilHDL IEEE 1735 V1 Python Toolkit Design
 
 Date: 2026-12-30
 
-Status: Approved and implemented (V1 profile)
+Status: Approved and implemented (V1 profile); renamed to VeilHDL and released under MIT
 
 ## 1. Goal and scope
 
@@ -51,7 +51,7 @@ Not supported in this release:
   and SHA-256 fingerprint;
 - claims of EDA-tool certification.
 
-No LICENSE file is added unless the project owner chooses a license.
+VeilHDL is released under the MIT License; see `LICENSE`.
 
 ## 2. Compatibility and security position
 
@@ -73,30 +73,30 @@ documentation must keep those two claims separate.
 
 ### 3.1 Package and commands
 
-The distribution and import package are named `ieee1735`. The console entry
-point is `ieee1735`.
+The distribution and import package are named `veilhdl`. The console entry
+point is `veilhdl`.
 
 Commands:
 
 ```text
-ieee1735 keygen [--bits 3072] [--out-dir DIR] [--prefix NAME] [--force]
-ieee1735 encrypt INPUT --keyring FILE [--output FILE]
+veilhdl keygen [--bits 3072] [--out-dir DIR] [--prefix NAME] [--force]
+veilhdl encrypt INPUT --keyring FILE [--output FILE]
                      [--language {verilog,vhdl}] [--data-method METHOD]
                      [--line-length N] [--allow-legacy-rsa] [--force]
-ieee1735 decrypt INPUT --key FILE [--key FILE ...] [--output FILE] [--force]
-ieee1735 inspect INPUT [--json]
-ieee1735 keys fetch --vendor {amd,siemens,intel} [--tool-root DIR]
+veilhdl decrypt INPUT --key FILE [--key FILE ...] [--output FILE] [--force]
+veilhdl inspect INPUT [--json]
+veilhdl keys fetch --vendor {amd,siemens,intel} [--tool-root DIR]
                     [--key-name NAME] [--registry-dir DIR] [--force] [--json]
-ieee1735 keys import SOURCE
+veilhdl keys import SOURCE
                     --vendor {amd,siemens,intel,synopsys,cadence,other}
                     [--owner OWNER] [--key-name NAME] [--sha256 HEX]
                     [--registry-dir DIR] [--force] [--json]
-ieee1735 keys list [--registry-dir DIR] [--json]
+veilhdl keys list [--registry-dir DIR] [--json]
 ```
 
 Defaults:
 
-- `keygen`: 3072-bit RSA, output directory `.`, prefix `ieee1735`, files
+- `keygen`: 3072-bit RSA, output directory `.`, prefix `veilhdl`, files
   `<prefix>-private.pem` and `<prefix>-public.pem`;
 - `encrypt`: output `<stem>.protected<suffix>`, AES-128-CBC, Base64 line length
   76, language inferred from the input suffix;
@@ -212,7 +212,7 @@ keys and issues a warning when they are used.
 Public API:
 
 ```python
-from ieee1735 import (
+from veilhdl import (
     Language,
     Recipient,
     inspect_protected,
@@ -289,7 +289,7 @@ Canonical form (a Verilog example; VHDL uses `` `protect`` instead of
 ```text
 `pragma protect begin_protected
 `pragma protect version = 1
-`pragma protect encrypt_agent = "ieee1735"
+`pragma protect encrypt_agent = "veilhdl"
 `pragma protect data_method = "aes128-cbc"
 `pragma protect key_keyowner = "Example Vendor"
 `pragma protect key_keyname = "EXAMPLE-RSA-1"

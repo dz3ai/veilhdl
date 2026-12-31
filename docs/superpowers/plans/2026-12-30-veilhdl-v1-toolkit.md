@@ -1,4 +1,4 @@
-# IEEE 1735 V1 Toolkit Implementation Plan
+# VeilHDL IEEE 1735 V1 Toolkit Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -16,7 +16,7 @@
 - Never include private keys, session keys, or decrypted HDL in inspect output or error messages.
 - Preserve text outside protected regions and decrypt every envelope or fail without writing output.
 - All public API errors derive from `IEEE1735Error`; unknown directives inside a protected envelope are rejected.
-- Runtime dependency is `cryptography>=43`; Python floor is 3.11; do not add a LICENSE file.
+- Runtime dependency is `cryptography>=43`; Python floor is 3.11; release under MIT with a LICENSE file and matching package metadata.
 - Automated checks are not EDA-tool acceptance. State this limitation in documentation.
 
 ---
@@ -27,11 +27,11 @@
 - Create: `pyproject.toml`
 - Create: `.gitignore`
 - Create: `README.md`
-- Create: `src/ieee1735/_version.py`
-- Create: `src/ieee1735/errors.py`
-- Create: `src/ieee1735/models.py`
-- Create: `src/ieee1735/__init__.py`
-- Create: `src/ieee1735/__main__.py`
+- Create: `src/veilhdl/_version.py`
+- Create: `src/veilhdl/errors.py`
+- Create: `src/veilhdl/models.py`
+- Create: `src/veilhdl/__init__.py`
+- Create: `src/veilhdl/__main__.py`
 - Test: `tests/test_models.py`
 
 **Interfaces:**
@@ -45,9 +45,9 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from ieee1735 import Language, Recipient, __version__
-from ieee1735.errors import PolicyError
-from ieee1735.models import validate_key_identity
+from veilhdl import Language, Recipient, __version__
+from veilhdl.errors import PolicyError
+from veilhdl.models import validate_key_identity
 
 
 def test_language_values_and_version():
@@ -73,7 +73,7 @@ def test_recipient_validates_identity_and_key_type():
 
 Run: `uv sync` then `uv run pytest tests/test_models.py -q`
 
-Expected: package/import failure because `ieee1735` does not exist yet.
+Expected: package/import failure because `veilhdl` does not exist yet.
 
 - [ ] **Step 3: Create project metadata and package skeleton**
 
@@ -85,7 +85,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ieee1735"
+name = "veilhdl"
 version = "0.1.0"
 description = "IEEE 1735 V1 HDL protection toolkit with vendor public-key registry"
 readme = "README.md"
@@ -93,13 +93,13 @@ requires-python = ">=3.11"
 dependencies = ["cryptography>=43"]
 
 [project.scripts]
-ieee1735 = "ieee1735.cli:main"
+veilhdl = "veilhdl.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ieee1735"]
+packages = ["src/veilhdl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -128,7 +128,7 @@ build/
 *.decrypted.*
 ```
 
-`src/ieee1735/_version.py`:
+`src/veilhdl/_version.py`:
 
 ```python
 __version__ = "0.1.0"
@@ -137,12 +137,12 @@ __version__ = "0.1.0"
 Create a minimal `README.md` so the build backend can read it in this task:
 
 ```markdown
-# IEEE 1735 V1 Toolkit
+# VeilHDL
 
-Python library and CLI for IEEE 1735 V1 HDL protection and vendor public-key registration.
+IEEE 1735 V1 HDL confidentiality toolkit with vendor public-key registration.
 ```
 
-`src/ieee1735/errors.py`:
+`src/veilhdl/errors.py`:
 
 ```python
 class IEEE1735Error(Exception):
@@ -177,9 +177,9 @@ class RegistryError(IEEE1735Error):
     """The vendor-key registry is invalid or has a conflict."""
 ```
 
-`src/ieee1735/models.py`: define `Language` as `enum.StrEnum`; define `validate_key_identity`. It must require `str`, non-empty after `.strip()`, no `"` or control characters (`ord(c) < 32` or `ord(c) == 127`), and return the original values without stripping. Define frozen `Recipient` with `key_owner`, `key_name`, and `public_key`; in `__post_init__`, call `validate_key_identity`, catch `ValueError` from validation? Do not catch: validation raises `PolicyError`; require `isinstance(public_key, rsa.RSAPublicKey)` or raise `PolicyError`. Catch cryptography type mismatch via this isinstance check.
+`src/veilhdl/models.py`: define `Language` as `enum.StrEnum`; define `validate_key_identity`. It must require `str`, non-empty after `.strip()`, no `"` or control characters (`ord(c) < 32` or `ord(c) == 127`), and return the original values without stripping. Define frozen `Recipient` with `key_owner`, `key_name`, and `public_key`; in `__post_init__`, call `validate_key_identity`, catch `ValueError` from validation? Do not catch: validation raises `PolicyError`; require `isinstance(public_key, rsa.RSAPublicKey)` or raise `PolicyError`. Catch cryptography type mismatch via this isinstance check.
 
-`src/ieee1735/__init__.py` initially:
+`src/veilhdl/__init__.py` initially:
 
 ```python
 from ._version import __version__
@@ -202,7 +202,7 @@ __all__ = [
 ]
 ```
 
-`src/ieee1735/__main__.py` is a temporary stub that exits successfully until Task 8:
+`src/veilhdl/__main__.py` is a temporary stub that exits successfully until Task 8:
 
 ```python
 raise SystemExit(0)
@@ -226,7 +226,7 @@ git commit -m "chore: bootstrap IEEE 1735 package and models"
 ### Task 2: Implement cryptographic primitives and key loading
 
 **Files:**
-- Create: `src/ieee1735/crypto.py`
+- Create: `src/veilhdl/crypto.py`
 - Test: `tests/test_crypto.py`
 - Test: `tests/conftest.py`
 
@@ -243,8 +243,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 
-from ieee1735 import crypto
-from ieee1735.errors import KeyringError, UnsupportedFeatureError
+from veilhdl import crypto
+from veilhdl.errors import KeyringError, UnsupportedFeatureError
 
 
 @pytest.mark.parametrize("method,key_len", [
@@ -307,7 +307,7 @@ def rsa_keys():
 
 Run: `uv run pytest tests/test_crypto.py -q`
 
-Expected: import error for `ieee1735.crypto`.
+Expected: import error for `veilhdl.crypto`.
 
 - [ ] **Step 3: Implement `crypto.py`**
 
@@ -353,7 +353,7 @@ Expected: all crypto tests pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add src/ieee1735/crypto.py tests/conftest.py tests/test_crypto.py
+git add src/veilhdl/crypto.py tests/conftest.py tests/test_crypto.py
 git commit -m "feat: add IEEE 1735 cryptographic primitives"
 ```
 
@@ -362,9 +362,9 @@ git commit -m "feat: add IEEE 1735 cryptographic primitives"
 ### Task 3: Parse pragma syntax and locate HDL protection markers
 
 **Files:**
-- Create: `src/ieee1735/pragmas.py`
-- Create: `src/ieee1735/markers.py`
-- Modify: `src/ieee1735/models.py`
+- Create: `src/veilhdl/pragmas.py`
+- Create: `src/veilhdl/markers.py`
+- Modify: `src/veilhdl/models.py`
 - Test: `tests/test_pragmas.py`
 - Test: `tests/test_markers.py`
 
@@ -377,7 +377,7 @@ git commit -m "feat: add IEEE 1735 cryptographic primitives"
 ```python
 # tests/test_pragmas.py
 import pytest
-from ieee1735.pragmas import PragmaSyntaxError, iter_lines, parse_protect_line
+from veilhdl.pragmas import PragmaSyntaxError, iter_lines, parse_protect_line
 
 
 def test_line_offsets_and_pragma_forms():
@@ -414,9 +414,9 @@ def test_bad_pragma_syntax(line):
 ```python
 # tests/test_markers.py
 import pytest
-from ieee1735 import Language
-from ieee1735.errors import MalformedEnvelopeError
-from ieee1735.markers import load_regions
+from veilhdl import Language
+from veilhdl.errors import MalformedEnvelopeError
+from veilhdl.markers import load_regions
 
 
 def test_partial_markers_and_vhdl_alias():
@@ -479,7 +479,7 @@ Expected: all pass.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add src/ieee1735/pragmas.py src/ieee1735/markers.py tests/test_pragmas.py tests/test_markers.py
+git add src/veilhdl/pragmas.py src/veilhdl/markers.py tests/test_pragmas.py tests/test_markers.py
 git commit -m "feat: parse pragmas and HDL protection markers"
 ```
 
@@ -488,8 +488,8 @@ git commit -m "feat: parse pragmas and HDL protection markers"
 ### Task 4: Implement V1 envelope parsing, rendering, encryption, and decryption
 
 **Files:**
-- Create: `src/ieee1735/envelope.py`
-- Modify: `src/ieee1735/models.py`
+- Create: `src/veilhdl/envelope.py`
+- Modify: `src/veilhdl/models.py`
 - Test: `tests/test_envelope.py`
 
 **Interfaces:**
@@ -502,9 +502,9 @@ git commit -m "feat: parse pragmas and HDL protection markers"
 # tests/test_envelope.py (key cases)
 import base64
 import pytest
-from ieee1735 import Language, Recipient, crypto
-from ieee1735.envelope import decrypt_envelope, encrypt_envelope, parse_document
-from ieee1735.errors import MalformedEnvelopeError, UnsupportedFeatureError
+from veilhdl import Language, Recipient, crypto
+from veilhdl.envelope import decrypt_envelope, encrypt_envelope, parse_document
+from veilhdl.errors import MalformedEnvelopeError, UnsupportedFeatureError
 
 
 def test_envelope_roundtrip_multiple_recipients(rsa_keys):
@@ -565,7 +565,7 @@ Additional required assertions: wrong `bytes=` value raises; missing key/data bl
 
 Run: `uv run pytest tests/test_envelope.py -q`
 
-Expected: import error for `ieee1735.envelope`.
+Expected: import error for `veilhdl.envelope`.
 
 - [ ] **Step 3: Implement `envelope.py`**
 
@@ -604,7 +604,7 @@ Parsing:
 Rendering and cryptography:
 
 - `encrypt_envelope` validates line length, method, recipients, duplicate owner/name, and at least one recipient. Call `crypto.encrypt_payload` and wrap the same session key for every recipient. Canonical prefix is `` `pragma protect`` for Verilog and `` `protect`` for VHDL.
-- Canonical field order: `begin_protected`, `version = 1`, `encrypt_agent = "ieee1735"`, `data_method`, then for each recipient `key_keyowner`, `key_keyname`, `key_method = "rsa"`, `encoding = (enctype = "base64", line_length = N, bytes = M)`, `key_block`, wrapped Base64, then data `encoding`, `data_block`, payload Base64, `end_protected`. Join LF. Escape a backslash as `\\` and double quote as `\"` in pragma strings, although recipient metadata forbids quotes.
+- Canonical field order: `begin_protected`, `version = 1`, `encrypt_agent = "veilhdl"`, `data_method`, then for each recipient `key_keyowner`, `key_keyname`, `key_method = "rsa"`, `encoding = (enctype = "base64", line_length = N, bytes = M)`, `key_block`, wrapped Base64, then data `encoding`, `data_block`, payload Base64, `end_protected`. Join LF. Escape a backslash as `\\` and double quote as `\"` in pragma strings, although recipient metadata forbids quotes.
 - Base64 wraps at exactly the requested width where possible; `bytes` is decoded length.
 - `decrypt_envelope` tries every supplied private key on every key block, deduplicates recovered session keys, decrypts the data block, and validates UTF-8. If no key block yields an expected-length session key, raise `DecryptionError` naming only recipient metadata. If recovered keys exist but none decrypt to valid padding/UTF-8, raise `DecryptionError`; if more than one distinct plaintext is produced, raise `DecryptionError` about ambiguity. Do not include secret bytes in messages.
 - `describe_envelope` returns `EnvelopeInfo` from Task 1's models (add fields there: `index`, `start_line`, `end_line`, `version`, `data_method`, `encrypt_agent`, `key_blocks` as tuple of `KeyBlockInfo(key_owner, key_name, key_method, payload_bytes)`, `data_bytes`). Keep descriptions immutable.
@@ -618,7 +618,7 @@ Expected: all pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add src/ieee1735/envelope.py src/ieee1735/models.py tests/test_envelope.py
+git add src/veilhdl/envelope.py src/veilhdl/models.py tests/test_envelope.py
 git commit -m "feat: implement IEEE 1735 V1 envelopes"
 ```
 
@@ -627,8 +627,8 @@ git commit -m "feat: implement IEEE 1735 V1 envelopes"
 ### Task 5: Expose the high-level library API
 
 **Files:**
-- Create: `src/ieee1735/api.py`
-- Modify: `src/ieee1735/__init__.py`
+- Create: `src/veilhdl/api.py`
+- Modify: `src/veilhdl/__init__.py`
 - Test: `tests/test_api.py`
 
 **Interfaces:**
@@ -640,8 +640,8 @@ git commit -m "feat: implement IEEE 1735 V1 envelopes"
 ```python
 # tests/test_api.py (core cases)
 import pytest
-from ieee1735 import Language, Recipient, inspect_protected, protect, unprotect
-from ieee1735.errors import DecryptionError, MalformedEnvelopeError, PolicyError
+from veilhdl import Language, Recipient, inspect_protected, protect, unprotect
+from veilhdl.errors import DecryptionError, MalformedEnvelopeError, PolicyError
 
 
 def test_protect_and_unprotect_partial_verilog(rsa_keys):
@@ -728,7 +728,7 @@ Expected: all pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add src/ieee1735/api.py src/ieee1735/__init__.py tests/test_api.py
+git add src/veilhdl/api.py src/veilhdl/__init__.py tests/test_api.py
 git commit -m "feat: add public IEEE 1735 protect/unprotect API"
 ```
 
@@ -737,8 +737,8 @@ git commit -m "feat: add public IEEE 1735 protect/unprotect API"
 ### Task 6: Implement recipient keyrings and vendor key-source handling
 
 **Files:**
-- Create: `src/ieee1735/keyring.py`
-- Create: `src/ieee1735/key_sources.py`
+- Create: `src/veilhdl/keyring.py`
+- Create: `src/veilhdl/key_sources.py`
 - Test: `tests/test_keyring.py`
 - Test: `tests/test_key_sources.py`
 
@@ -753,9 +753,9 @@ git commit -m "feat: add public IEEE 1735 protect/unprotect API"
 ```python
 # tests/test_keyring.py
 import pytest
-from ieee1735.crypto import public_key_pem
-from ieee1735.errors import KeyringError
-from ieee1735.keyring import load_keyring
+from veilhdl.crypto import public_key_pem
+from veilhdl.errors import KeyringError
+from veilhdl.keyring import load_keyring
 
 
 def test_keyring_relative_path_and_recipient(rsa_keys, tmp_path):
@@ -778,9 +778,9 @@ Also test: no recipients, wrong/missing/extra field, duplicate owner/name, missi
 import base64
 import pytest
 from cryptography.hazmat.primitives import serialization
-from ieee1735.crypto import public_key_fingerprint
-from ieee1735.errors import KeySourceError
-from ieee1735.key_sources import resolve_imported_keys, extract_public_key_blocks
+from veilhdl.crypto import public_key_fingerprint
+from veilhdl.errors import KeySourceError
+from veilhdl.key_sources import resolve_imported_keys, extract_public_key_blocks
 
 
 def _vendor_pubkey_block(public_key):
@@ -846,7 +846,7 @@ Expected: all pass.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add src/ieee1735/keyring.py src/ieee1735/key_sources.py tests/test_keyring.py tests/test_key_sources.py
+git add src/veilhdl/keyring.py src/veilhdl/key_sources.py tests/test_keyring.py tests/test_key_sources.py
 git commit -m "feat: add keyring loading and vendor key-source parsing"
 ```
 
@@ -855,7 +855,7 @@ git commit -m "feat: add keyring loading and vendor key-source parsing"
 ### Task 7: Implement vendor discovery and the provenance-recording registry
 
 **Files:**
-- Create: `src/ieee1735/vendor_registry.py`
+- Create: `src/veilhdl/vendor_registry.py`
 - Test: `tests/test_vendor_registry.py`
 
 **Interfaces:**
@@ -868,11 +868,11 @@ git commit -m "feat: add keyring loading and vendor key-source parsing"
 # tests/test_vendor_registry.py (core cases)
 import base64
 from cryptography.hazmat.primitives import serialization
-from ieee1735 import Recipient, Language, protect
-from ieee1735.crypto import public_key_fingerprint
-from ieee1735.keyring import load_keyring
-from ieee1735.key_sources import KeyCandidate, ExtractedKey
-from ieee1735.vendor_registry import discover_vendor_keys, register_keys, list_registered_keys
+from veilhdl import Recipient, Language, protect
+from veilhdl.crypto import public_key_fingerprint
+from veilhdl.keyring import load_keyring
+from veilhdl.key_sources import KeyCandidate, ExtractedKey
+from veilhdl.vendor_registry import discover_vendor_keys, register_keys, list_registered_keys
 
 
 def _write_vendor_key(path, public_key, owner="Xilinx", name="xilinxt_2023_11", prefix="`pragma protect"):
@@ -915,7 +915,7 @@ Add tests for Siemens `keyring` and Intel `public_keys` layouts, environment aut
 
 Run: `uv run pytest tests/test_vendor_registry.py -q`
 
-Expected: import error for `ieee1735.vendor_registry`.
+Expected: import error for `veilhdl.vendor_registry`.
 
 - [ ] **Step 3: Implement discovery**
 
@@ -966,7 +966,7 @@ Expected: all pass.
 - [ ] **Step 6: Commit**
 
 ```powershell
-git add src/ieee1735/vendor_registry.py tests/test_vendor_registry.py
+git add src/veilhdl/vendor_registry.py tests/test_vendor_registry.py
 git commit -m "feat: discover and register vendor public keys"
 ```
 
@@ -975,9 +975,9 @@ git commit -m "feat: discover and register vendor public keys"
 ### Task 8: Implement safe file output and the command-line interface
 
 **Files:**
-- Create: `src/ieee1735/fileio.py`
-- Create: `src/ieee1735/cli.py`
-- Modify: `src/ieee1735/__main__.py`
+- Create: `src/veilhdl/fileio.py`
+- Create: `src/veilhdl/cli.py`
+- Modify: `src/veilhdl/__main__.py`
 - Test: `tests/test_cli.py`
 
 **Interfaces:**
@@ -989,7 +989,7 @@ git commit -m "feat: discover and register vendor public keys"
 ```python
 # tests/test_cli.py (representative flows)
 from pathlib import Path
-from ieee1735.cli import main
+from veilhdl.cli import main
 
 
 def test_cli_keygen_encrypt_decrypt_inspect(tmp_path, monkeypatch, capsys):
@@ -1027,13 +1027,13 @@ def test_cli_refuses_overwrite_and_failed_decrypt(tmp_path, monkeypatch):
     assert (tmp_path / "out.v").read_text(encoding="utf-8") == "keep2"
 ```
 
-Add CLI tests for default output names, `--language` on unknown suffix, `--output` equal to input, `--force` overwrite success, malformed input, wrong key, missing key file, Unicode source, `inspect` on unprotected text, `--line-length` bounds, legacy-key flag/warning, and `keys fetch/import/list` against fixture tool dirs. For URL import, monkeypatch `ieee1735.cli.download_https` to return fixture key bytes and the final URL; this exercises CLI orchestration without live network access.
+Add CLI tests for default output names, `--language` on unknown suffix, `--output` equal to input, `--force` overwrite success, malformed input, wrong key, missing key file, Unicode source, `inspect` on unprotected text, `--line-length` bounds, legacy-key flag/warning, and `keys fetch/import/list` against fixture tool dirs. For URL import, monkeypatch `veilhdl.cli.download_https` to return fixture key bytes and the final URL; this exercises CLI orchestration without live network access.
 
 - [ ] **Step 2: Run tests and confirm failure**
 
 Run: `uv run pytest tests/test_cli.py -q`
 
-Expected: import error for `ieee1735.cli`.
+Expected: import error for `veilhdl.cli`.
 
 - [ ] **Step 3: Implement `fileio.py`**
 
@@ -1058,7 +1058,7 @@ Subcommands and flags exactly as the spec in §3.1. Required behavior:
 
 - [ ] **Step 5: Implement entry points**
 
-`src/ieee1735/__main__.py`:
+`src/veilhdl/__main__.py`:
 
 ```python
 import sys
@@ -1070,7 +1070,7 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-The project script points at `ieee1735.cli:main`.
+The project script points at `veilhdl.cli:main`.
 
 - [ ] **Step 6: Run CLI tests**
 
@@ -1081,7 +1081,7 @@ Expected: all pass.
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add src/ieee1735/fileio.py src/ieee1735/cli.py src/ieee1735/__main__.py tests/test_cli.py
+git add src/veilhdl/fileio.py src/veilhdl/cli.py src/veilhdl/__main__.py tests/test_cli.py
 git commit -m "feat: add safe CLI for protection and vendor key registration"
 ```
 
@@ -1131,7 +1131,7 @@ README sections:
 - security limitations: V1 unauthenticated AES-CBC, RSAES-PKCS1-v1.5, no rights MAC, legacy keys disabled by default, public-key authenticity is the user's responsibility;
 - development commands.
 
-SECURITY.md: concise threat model and limitations, private-key handling, vendor provenance/fingerprint caveat, no warranty/license note.
+SECURITY.md: concise threat model and limitations, private-key handling, vendor provenance/fingerprint caveat, and MIT license note.
 
 Examples: a small Verilog counter, a small VHDL entity/architecture with protection markers, and a keyring TOML pointing to `demo-public.pem` (generated locally, not committed).
 

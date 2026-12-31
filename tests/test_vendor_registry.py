@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from ieee1735 import Language, protect, unprotect, vendor_registry
-from ieee1735.crypto import public_key_fingerprint, public_key_pem
-from ieee1735.errors import DecryptionError, KeySourceError, RegistryError
-from ieee1735.key_sources import MAX_SOURCE_BYTES, KeyCandidate, resolve_imported_keys
-from ieee1735.keyring import load_keyring
-from ieee1735.vendor_registry import (
+from veilhdl import Language, protect, unprotect, vendor_registry
+from veilhdl.crypto import public_key_fingerprint, public_key_pem
+from veilhdl.errors import DecryptionError, KeySourceError, RegistryError
+from veilhdl.key_sources import MAX_SOURCE_BYTES, KeyCandidate, resolve_imported_keys
+from veilhdl.keyring import load_keyring
+from veilhdl.vendor_registry import (
     discover_vendor_keys,
     list_registered_keys,
     register_keys,

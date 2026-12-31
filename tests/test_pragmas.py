@@ -1,6 +1,6 @@
 import pytest
 
-from ieee1735.pragmas import PragmaSyntaxError, iter_lines, parse_protect_line
+from veilhdl.pragmas import PragmaSyntaxError, iter_lines, parse_protect_line
 
 
 def test_line_offsets_and_pragma_forms():

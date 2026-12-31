@@ -1,7 +1,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from ieee1735 import (
+from veilhdl import (
     DecryptionError,
     Language,
     MalformedEnvelopeError,
@@ -89,7 +89,7 @@ def test_inspect_metadata_has_no_plaintext_or_key_material(rsa_keys):
     assert len(infos) == 1
     info = infos[0]
     assert info.version == 1
-    assert info.encrypt_agent == "ieee1735"
+    assert info.encrypt_agent == "veilhdl"
     assert info.key_blocks[0].key_owner == "Vendor"
     assert info.key_blocks[0].key_name == "KEY-1"
     assert info.key_blocks[0].payload_bytes == 256

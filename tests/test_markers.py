@@ -1,8 +1,8 @@
 import pytest
 
-from ieee1735 import Language
-from ieee1735.errors import MalformedEnvelopeError
-from ieee1735.markers import load_regions
+from veilhdl import Language
+from veilhdl.errors import MalformedEnvelopeError
+from veilhdl.markers import load_regions
 
 
 def test_partial_markers_and_vhdl_alias():

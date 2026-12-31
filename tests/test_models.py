@@ -1,9 +1,9 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from ieee1735 import Language, Recipient, __version__
-from ieee1735.errors import PolicyError
-from ieee1735.models import validate_key_identity
+from veilhdl import Language, Recipient, __version__
+from veilhdl.errors import PolicyError
+from veilhdl.models import validate_key_identity
 
 
 def test_language_values_and_version():

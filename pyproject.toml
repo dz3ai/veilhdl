@@ -1,23 +1,25 @@
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ieee1735"
+name = "veilhdl"
 version = "0.1.0"
-description = "IEEE 1735 V1 HDL protection toolkit with vendor public-key registry"
+description = "VeilHDL: IEEE 1735 V1 HDL confidentiality toolkit"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["cryptography>=43"]
 
 [project.scripts]
-ieee1735 = "ieee1735.cli:main"
+veilhdl = "veilhdl.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ieee1735"]
+packages = ["src/veilhdl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

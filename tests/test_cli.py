@@ -8,8 +8,8 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from ieee1735.cli import main
-from ieee1735.crypto import private_key_pem, public_key_fingerprint, public_key_pem
+from veilhdl.cli import main
+from veilhdl.crypto import private_key_pem, public_key_fingerprint, public_key_pem
 
 
 def _write_keypair(directory, prefix, private_key):
@@ -274,7 +274,7 @@ def test_cli_decrypted_output_is_private(tmp_path, monkeypatch):
 
 
 def test_installed_console_script_quickstart(tmp_path):
-    executable = shutil.which("ieee1735")
+    executable = shutil.which("veilhdl")
     assert executable is not None
 
     def run(*arguments):
@@ -288,7 +288,7 @@ def test_installed_console_script_quickstart(tmp_path):
         assert completed.returncode == 0, completed.stderr
         return completed
 
-    assert "ieee1735" in run("--version").stdout
+    assert "veilhdl" in run("--version").stdout
     run("keygen", "--bits", "2048", "--prefix", "demo")
     _write_keyring(tmp_path, "Demo", "DEMO-RSA-1", "demo-public.pem")
     source = b"module top;\n`pragma protect begin\nwire hidden;\n`pragma protect end\nendmodule\n"
@@ -368,13 +368,13 @@ def test_cli_keys_import_file_and_url_with_pin(tmp_path, monkeypatch, capsys, rs
         )
         == 0
     )
-    from ieee1735.keyring import load_keyring
+    from veilhdl.keyring import load_keyring
 
     assert load_keyring(tmp_path / "raw-registry" / "keyring.toml")[0].key_name == "CDS_RSA_KEY_VER_1"
 
     remote_block = _vendor_block(rsa_keys[2].public_key(), owner="Remote Vendor", name="REMOTE-RSA-1")
     monkeypatch.setattr(
-        "ieee1735.cli.read_source",
+        "veilhdl.cli.read_source",
         lambda source: (remote_block, "url", "https://vendor.example/key.pem"),
     )
     assert (

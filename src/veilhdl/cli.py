@@ -47,7 +47,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = _ArgumentParser(
-        prog="ieee1735",
+        prog="veilhdl",
         description="Protect, inspect, and recover HDL with IEEE 1735 V1 envelopes.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     keygen = subparsers.add_parser("keygen", help="generate an RSA key pair for local use")
     keygen.add_argument("--bits", type=int, default=3072, choices=(2048, 3072, 4096))
     keygen.add_argument("--out-dir", default=".")
-    keygen.add_argument("--prefix", default="ieee1735")
+    keygen.add_argument("--prefix", default="veilhdl")
     keygen.add_argument("--force", action="store_true")
     keygen.set_defaults(handler=_cmd_keygen)
 
@@ -311,7 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
     except _CliUsageError as exc:
-        print(f"ieee1735: error: {exc}", file=sys.stderr)
+        print(f"veilhdl: error: {exc}", file=sys.stderr)
         return 2
     try:
         return args.handler(args)

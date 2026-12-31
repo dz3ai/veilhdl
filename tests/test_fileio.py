@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from ieee1735 import fileio
-from ieee1735.fileio import write_files_atomic
+from veilhdl import fileio
+from veilhdl.fileio import write_files_atomic
 
 
 def test_refuses_overwrite_before_writing_anything(tmp_path):

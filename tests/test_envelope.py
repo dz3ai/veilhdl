@@ -3,14 +3,14 @@ import re
 
 import pytest
 
-from ieee1735 import Language, Recipient
-from ieee1735.envelope import (
+from veilhdl import Language, Recipient
+from veilhdl.envelope import (
     decrypt_envelope,
     describe_envelope,
     encrypt_envelope,
     parse_document,
 )
-from ieee1735.errors import DecryptionError, MalformedEnvelopeError, PolicyError, UnsupportedFeatureError
+from veilhdl.errors import DecryptionError, MalformedEnvelopeError, PolicyError, UnsupportedFeatureError
 
 
 def _recipients(rsa_keys):
@@ -53,7 +53,7 @@ def test_envelope_roundtrip_with_multiple_recipients(rsa_keys):
     assert envelope.version == 1
     assert envelope.data_method == "aes128-cbc"
     assert len(envelope.key_blocks) == 2
-    assert envelope.encrypt_agent == "ieee1735"
+    assert envelope.encrypt_agent == "veilhdl"
 
     info = describe_envelope(envelope, 0)
     assert info.index == 0
@@ -101,8 +101,8 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
         line_length=76,
     )
     text = text.replace(
-        '`pragma protect encrypt_agent = "ieee1735"\n',
-        '`pragma protect encrypt_agent = "ieee1735"\n'
+        '`pragma protect encrypt_agent = "veilhdl"\n',
+        '`pragma protect encrypt_agent = "veilhdl"\n'
         '`pragma protect author = "someone"\n'
         '`pragma protect author_info = "docs"\n'
         '`pragma protect comment = "note"\n'
@@ -111,7 +111,7 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
     envelope = parse_document(text)[0]
     assert envelope.key_blocks[0].key_owner == "A\\B"
     assert envelope.key_blocks[0].key_name == "K\\1"
-    assert envelope.encrypt_agent == "ieee1735"
+    assert envelope.encrypt_agent == "veilhdl"
     assert decrypt_envelope(envelope, [rsa_keys[0]]) == "secret;\n"
 
 
@@ -223,7 +223,7 @@ def test_duplicate_and_masked_semantic_properties_are_rejected(rsa_keys):
 @pytest.mark.parametrize(
     ("original", "replacement"),
     [
-        ('encrypt_agent = "ieee1735"', 'encrypt_agent = "bad\u009b"'),
+        ('encrypt_agent = "veilhdl"', 'encrypt_agent = "bad\u009b"'),
         ('key_keyowner = "Vendor A"', 'key_keyowner = "Vendor\u009bA"'),
         ('key_keyname = "A-RSA-1"', 'key_keyname = "A\u200bRSA-1"'),
     ],

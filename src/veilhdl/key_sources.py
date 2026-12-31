@@ -291,7 +291,7 @@ def download_https(
 
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": f"ieee1735/{__version__}"},
+        headers={"User-Agent": f"veilhdl/{__version__}"},
     )
     open_url = opener if opener is not None else urllib.request.build_opener(_HttpsOnlyRedirectHandler()).open
     response = None

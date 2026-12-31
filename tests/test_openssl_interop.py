@@ -5,10 +5,10 @@ import subprocess
 
 import pytest
 
-from ieee1735 import crypto
-from ieee1735.api import protect, unprotect
-from ieee1735.envelope import parse_document
-from ieee1735.models import Language, Recipient
+from veilhdl import crypto
+from veilhdl.api import protect, unprotect
+from veilhdl.envelope import parse_document
+from veilhdl.models import Language, Recipient
 
 pytestmark = pytest.mark.skipif(
     shutil.which("openssl") is None,

@@ -6,8 +6,8 @@ from urllib.request import Request
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from ieee1735.errors import KeySourceError
-from ieee1735.key_sources import (
+from veilhdl.errors import KeySourceError
+from veilhdl.key_sources import (
     MAX_SOURCE_BYTES,
     _HttpsOnlyRedirectHandler,
     download_https,

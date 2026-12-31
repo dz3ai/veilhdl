@@ -7,8 +7,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import NameOID
 
-from ieee1735 import crypto
-from ieee1735.errors import KeyringError, UnsupportedFeatureError
+from veilhdl import crypto
+from veilhdl.errors import KeyringError, UnsupportedFeatureError
 
 
 @pytest.mark.parametrize(

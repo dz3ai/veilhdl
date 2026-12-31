@@ -63,3 +63,7 @@ attempt rollback if a replacement fails. A process or filesystem failure during 
 rollback can still leave an intermediate state; keep version control or backups when
 overwriting valuable files. On POSIX systems, decrypted plaintext outputs are written
 with mode `0600` so recovered HDL is not made world-readable by a fixed `0644` mode.
+
+## License
+
+VeilHDL is released under the [MIT License](LICENSE).

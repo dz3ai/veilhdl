@@ -1,6 +1,8 @@
-# IEEE 1735 V1 Toolkit
+# VeilHDL
 
-`ieee1735` is a Python library and command-line tool for working with IEEE 1735
+**IEEE 1735 V1 HDL confidentiality toolkit.**
+
+`veilhdl` is a Python library and command-line tool for working with IEEE 1735
 Version 1 HDL protection envelopes. It can protect Verilog, SystemVerilog, and
 VHDL source, inspect envelope metadata, recover protected source with RSA private
 keys, and discover or import vendor public keys into a provenance-recording
@@ -59,10 +61,10 @@ The repository includes [counter.v](examples/counter.v) and
 generated demo public key.
 
 ```powershell
-uv run ieee1735 keygen --bits 2048 --out-dir examples --prefix demo
-uv run ieee1735 encrypt examples/counter.v --keyring examples/keyring.toml
-uv run ieee1735 inspect examples/counter.protected.v
-uv run ieee1735 decrypt examples/counter.protected.v --key examples/demo-private.pem
+uv run veilhdl keygen --bits 2048 --out-dir examples --prefix demo
+uv run veilhdl encrypt examples/counter.v --keyring examples/keyring.toml
+uv run veilhdl inspect examples/counter.protected.v
+uv run veilhdl decrypt examples/counter.protected.v --key examples/demo-private.pem
 ```
 
 The decrypted file is written to `examples/counter.protected.decrypted.v` and should
@@ -73,8 +75,8 @@ private key with an encrypted source file.
 For VHDL:
 
 ```powershell
-uv run ieee1735 encrypt examples/counter.vhd --keyring examples/keyring.toml
-uv run ieee1735 decrypt examples/counter.protected.vhd --key examples/demo-private.pem
+uv run veilhdl encrypt examples/counter.vhd --keyring examples/keyring.toml
+uv run veilhdl decrypt examples/counter.protected.vhd --key examples/demo-private.pem
 ```
 
 Use `--force` only when you intentionally want to replace an existing output file.
@@ -89,9 +91,9 @@ intended for the installed tool version.
 ### Discover keys in a local installation
 
 ```powershell
-uv run ieee1735 keys fetch --vendor amd --tool-root "C:\Xilinx\Vivado\2024.2"
-uv run ieee1735 keys fetch --vendor siemens --tool-root "C:\questasim64_2024.1"
-uv run ieee1735 keys fetch --vendor intel --tool-root "C:\intelFPGA_pro\24.1\quartus"
+uv run veilhdl keys fetch --vendor amd --tool-root "C:\Xilinx\Vivado\2024.2"
+uv run veilhdl keys fetch --vendor siemens --tool-root "C:\questasim64_2024.1"
+uv run veilhdl keys fetch --vendor intel --tool-root "C:\intelFPGA_pro\24.1\quartus"
 ```
 
 Discovery looks for:
@@ -122,7 +124,7 @@ commands sequentially for a shared registry directory.
 The generated `keyring.toml` can be used directly:
 
 ```powershell
-uv run ieee1735 encrypt rtl/source.v --keyring vendor-keys/keyring.toml
+uv run veilhdl encrypt rtl/source.v --keyring vendor-keys/keyring.toml
 ```
 
 ### Import official key material
@@ -133,8 +135,8 @@ download location. Copy the vendor's `key_public_key` block into a text file, or
 pass an official HTTPS URL:
 
 ```powershell
-uv run ieee1735 keys import synopsys_key.txt --vendor synopsys --registry-dir vendor-keys
-uv run ieee1735 keys import https://vendor.example/official/key.txt --vendor cadence `
+uv run veilhdl keys import synopsys_key.txt --vendor synopsys --registry-dir vendor-keys
+uv run veilhdl keys import https://vendor.example/official/key.txt --vendor cadence `
   --registry-dir vendor-keys --sha256 "<64-hex-sha256-fingerprint>"
 ```
 
@@ -154,8 +156,8 @@ unofficial mirror if you cannot verify its fingerprint against an official sourc
 Useful registry commands:
 
 ```powershell
-uv run ieee1735 keys list --registry-dir vendor-keys
-uv run ieee1735 keys list --registry-dir vendor-keys --json
+uv run veilhdl keys list --registry-dir vendor-keys
+uv run veilhdl keys list --registry-dir vendor-keys --json
 ```
 
 Registering the same owner/name and fingerprint again is idempotent. Replacing an
@@ -166,7 +168,7 @@ existing owner/name with a different fingerprint requires `--force`.
 ```python
 from pathlib import Path
 
-from ieee1735 import Language, Recipient, crypto, protect, unprotect
+from veilhdl import Language, Recipient, crypto, protect, unprotect
 
 public_key = crypto.load_public_key(Path("vendor-public.pem").read_bytes())
 private_key = crypto.load_private_key(Path("vendor-private.pem").read_bytes())
@@ -250,3 +252,7 @@ VCS, Xcelium, Questa, Vivado, or Quartus executable was available in the develop
 environment, so these results are **not** EDA-tool acceptance or certification.
 Validate a representative encrypted file with every target tool and version before
 distributing IP.
+
+## License
+
+VeilHDL is released under the [MIT License](LICENSE).
