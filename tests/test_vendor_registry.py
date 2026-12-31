@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -8,8 +8,8 @@ from cryptography.hazmat.primitives import serialization
 
 from ieee1735 import Language, protect, unprotect
 from ieee1735.crypto import public_key_fingerprint, public_key_pem
-from ieee1735.errors import KeySourceError, RegistryError
-from ieee1735.key_sources import KeyCandidate, MAX_SOURCE_BYTES, resolve_imported_keys
+from ieee1735.errors import DecryptionError, KeySourceError, RegistryError
+from ieee1735.key_sources import MAX_SOURCE_BYTES, KeyCandidate, resolve_imported_keys
 from ieee1735.keyring import load_keyring
 from ieee1735.vendor_registry import (
     discover_vendor_keys,
@@ -17,8 +17,8 @@ from ieee1735.vendor_registry import (
     register_keys,
 )
 
-T1 = datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)
-T2 = datetime(2026, 12, 30, 11, 0, tzinfo=timezone.utc)
+T1 = datetime(2026, 12, 30, 10, 0, tzinfo=UTC)
+T2 = datetime(2026, 12, 30, 11, 0, tzinfo=UTC)
 
 
 def _der(public_key):
@@ -52,7 +52,9 @@ def _write_vendor_key(
     path.write_bytes(data.encode("utf-8"))
 
 
-def _candidate(rsa_key, *, owner="Vendor", name="KEY-1", vendor="other", source_kind="file", source="key.pem"):
+def _candidate(
+    rsa_key, *, owner="Vendor", name="KEY-1", vendor="other", source_kind="file", source="key.pem"
+):
     pem = public_key_pem(rsa_key.public_key()).decode("ascii")
     key = resolve_imported_keys(pem, owner, name)[0]
     return KeyCandidate(key, vendor, source_kind, source)
@@ -103,7 +105,13 @@ def test_amd_discovery_registry_and_generated_keyring(rsa_keys, tmp_path):
     ("vendor", "relative", "owner", "name", "prefix"),
     [
         ("siemens", "keyring", "Siemens", "MGC-VERIF-SIM-RSA-2", "`protect"),
-        ("intel", "quartus/common/misc/public_keys", "Intel Corporation", "Intel-FPGA-Quartus-RSA-1", "`pragma protect"),
+        (
+            "intel",
+            "quartus/common/misc/public_keys",
+            "Intel Corporation",
+            "Intel-FPGA-Quartus-RSA-1",
+            "`pragma protect",
+        ),
     ],
 )
 def test_siemens_and_intel_layouts(rsa_keys, tmp_path, vendor, relative, owner, name, prefix):
@@ -259,7 +267,7 @@ def test_registry_force_replacement_and_conflict(rsa_keys, tmp_path):
     recipients = load_keyring(registry / "keyring.toml")
     protected = protect("secret;\n", recipients, language=Language.VERILOG)
     assert unprotect(protected, [rsa_keys[1]]) == "secret;\n"
-    with pytest.raises(Exception):
+    with pytest.raises(DecryptionError):
         unprotect(protected, [rsa_keys[0]])
 
 

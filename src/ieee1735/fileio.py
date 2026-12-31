@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
-from typing import Mapping
 
 
 def write_files_atomic(files: Mapping[Path, tuple[bytes, int]], force: bool) -> None:
@@ -17,7 +17,7 @@ def write_files_atomic(files: Mapping[Path, tuple[bytes, int]], force: bool) -> 
     if len(set(keys)) != len(keys):
         raise ValueError("duplicate output paths are not allowed")
 
-    for (destination, data, mode) in items:
+    for destination, data, mode in items:
         if not isinstance(data, bytes):
             raise TypeError("output data must be bytes")
         if isinstance(mode, bool) or not isinstance(mode, int) or not 0 <= mode <= 0o777:

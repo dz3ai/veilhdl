@@ -20,7 +20,7 @@ def _write_keyring(directory, owner, name, public_file):
             f"key_owner = {json.dumps(owner)}\n"
             f"key_name = {json.dumps(name)}\n"
             f"public_key = {json.dumps(public_file)}\n"
-        ).encode("utf-8")
+        ).encode()
     )
 
 
@@ -132,13 +132,45 @@ def test_cli_language_detection_and_errors(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "notes.protected.txt").exists()
     assert main(["encrypt", "notes.txt", "--keyring", "keyring.toml", "--language", "vhdl"]) == 0
     assert main(["decrypt", "notes.protected.txt", "--key", "a-private.pem"]) == 0
-    assert (tmp_path / "notes.protected.decrypted.txt").read_bytes() == (
-        b"library ieee;\nsignal x : bit;\n"
-    )
+    assert (tmp_path / "notes.protected.decrypted.txt").read_bytes() == (b"library ieee;\nsignal x : bit;\n")
 
-    assert main(["encrypt", "notes.txt", "--keyring", "keyring.toml", "--language", "vhdl", "--line-length", "8"]) == 2
-    assert main(["encrypt", "notes.txt", "--keyring", "keyring.toml", "--language", "vhdl", "--data-method", "des-cbc"]) == 2
-    assert main(["encrypt", "notes.txt", "--keyring", "keyring.toml", "--language", "vhdl", "--output", "notes.txt", "--force"]) == 2
+    assert (
+        main(
+            ["encrypt", "notes.txt", "--keyring", "keyring.toml", "--language", "vhdl", "--line-length", "8"]
+        )
+        == 2
+    )
+    assert (
+        main(
+            [
+                "encrypt",
+                "notes.txt",
+                "--keyring",
+                "keyring.toml",
+                "--language",
+                "vhdl",
+                "--data-method",
+                "des-cbc",
+            ]
+        )
+        == 2
+    )
+    assert (
+        main(
+            [
+                "encrypt",
+                "notes.txt",
+                "--keyring",
+                "keyring.toml",
+                "--language",
+                "vhdl",
+                "--output",
+                "notes.txt",
+                "--force",
+            ]
+        )
+        == 2
+    )
     assert (tmp_path / "notes.txt").read_bytes().startswith(b"library")
     assert main(["not-a-command"]) == 2
     assert main(["encrypt"]) == 2
@@ -194,30 +226,29 @@ def _setup_registry(tmp_path, monkeypatch, rsa_keys):
 def test_cli_keys_fetch_registers_and_encrypts(tmp_path, monkeypatch, capsys, rsa_keys):
     _setup_registry(tmp_path, monkeypatch, rsa_keys)
     capsys.readouterr()
-    assert main(
-        [
-            "keys",
-            "fetch",
-            "--vendor",
-            "amd",
-            "--tool-root",
-            str(tmp_path / "amd"),
-            "--registry-dir",
-            "vendor-keys",
-            "--json",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "fetch",
+                "--vendor",
+                "amd",
+                "--tool-root",
+                str(tmp_path / "amd"),
+                "--registry-dir",
+                "vendor-keys",
+                "--json",
+            ]
+        )
+        == 0
+    )
     fetched = json.loads(capsys.readouterr().out)
     assert fetched["keys"][0]["key_owner"] == "Xilinx"
     assert fetched["keys"][0]["key_name"] == "xilinxt_2023_11"
     assert fetched["keys"][0]["source_kind"] == "tool"
     (tmp_path / "counter.v").write_bytes(b"module top; endmodule\n")
-    assert main(
-        ["encrypt", "counter.v", "--keyring", "vendor-keys/keyring.toml"]
-    ) == 0
-    assert main(
-        ["decrypt", "counter.protected.v", "--key", "xilinx-private.pem"]
-    ) == 0
+    assert main(["encrypt", "counter.v", "--keyring", "vendor-keys/keyring.toml"]) == 0
+    assert main(["decrypt", "counter.protected.v", "--key", "xilinx-private.pem"]) == 0
     assert (tmp_path / "counter.protected.decrypted.v").read_bytes() == b"module top; endmodule\n"
 
     capsys.readouterr()
@@ -235,55 +266,64 @@ def test_cli_keys_import_file_and_url_with_pin(tmp_path, monkeypatch, capsys, rs
         _vendor_block(rsa_keys[0].public_key(), owner="Synopsys", name="SNPS-VCS-RSA-2").encode("utf-8")
     )
     capsys.readouterr()
-    assert main(
-        [
-            "keys",
-            "import",
-            "vendor_docs.txt",
-            "--vendor",
-            "synopsys",
-            "--registry-dir",
-            "registry",
-            "--sha256",
-            public_key_fingerprint(rsa_keys[0].public_key()),
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "import",
+                "vendor_docs.txt",
+                "--vendor",
+                "synopsys",
+                "--registry-dir",
+                "registry",
+                "--sha256",
+                public_key_fingerprint(rsa_keys[0].public_key()),
+            ]
+        )
+        == 0
+    )
     assert "Synopsys" in capsys.readouterr().out
     assert main(["keys", "import", "vendor_docs.txt", "--vendor", "synopsys", "--owner", "X"]) == 2
-    assert main(
-        [
-            "keys",
-            "import",
-            "vendor_docs.txt",
-            "--vendor",
-            "synopsys",
-            "--registry-dir",
-            "bad-pin",
-            "--sha256",
-            "0" * 64,
-        ]
-    ) == 2
+    assert (
+        main(
+            [
+                "keys",
+                "import",
+                "vendor_docs.txt",
+                "--vendor",
+                "synopsys",
+                "--registry-dir",
+                "bad-pin",
+                "--sha256",
+                "0" * 64,
+            ]
+        )
+        == 2
+    )
     assert not (tmp_path / "bad-pin").exists()
 
     raw = tmp_path / "raw.pem"
     raw.write_bytes(public_key_pem(rsa_keys[1].public_key()))
     assert main(["keys", "import", "raw.pem", "--vendor", "cadence", "--registry-dir", "raw-registry"]) == 2
     assert not (tmp_path / "raw-registry").exists()
-    assert main(
-        [
-            "keys",
-            "import",
-            "raw.pem",
-            "--vendor",
-            "cadence",
-            "--owner",
-            "Cadence Design Systems.",
-            "--key-name",
-            "CDS_RSA_KEY_VER_1",
-            "--registry-dir",
-            "raw-registry",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "import",
+                "raw.pem",
+                "--vendor",
+                "cadence",
+                "--owner",
+                "Cadence Design Systems.",
+                "--key-name",
+                "CDS_RSA_KEY_VER_1",
+                "--registry-dir",
+                "raw-registry",
+            ]
+        )
+        == 0
+    )
     from ieee1735.keyring import load_keyring
 
     assert load_keyring(tmp_path / "raw-registry" / "keyring.toml")[0].key_name == "CDS_RSA_KEY_VER_1"
@@ -293,7 +333,20 @@ def test_cli_keys_import_file_and_url_with_pin(tmp_path, monkeypatch, capsys, rs
         "ieee1735.cli.read_source",
         lambda source: (remote_block, "url", "https://vendor.example/key.pem"),
     )
-    assert main(["keys", "import", "https://vendor.example/key", "--vendor", "other", "--registry-dir", "url-registry"]) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "import",
+                "https://vendor.example/key",
+                "--vendor",
+                "other",
+                "--registry-dir",
+                "url-registry",
+            ]
+        )
+        == 0
+    )
     captured = capsys.readouterr()
     assert "no --sha256" in captured.err
     assert main(["keys", "list", "--registry-dir", "url-registry", "--json"]) == 0
@@ -313,20 +366,51 @@ def test_cli_keys_list_empty_and_fetch_conflict(tmp_path, monkeypatch, capsys, r
     first = tmp_path / "amd2" / "data" / "pubkey"
     first.mkdir(parents=True)
     (first / "key.v").write_bytes(_vendor_block(rsa_keys[0].public_key()).encode("utf-8"))
-    assert main(["keys", "fetch", "--vendor", "amd", "--tool-root", str(tmp_path / "amd2"), "--registry-dir", "registry"]) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "fetch",
+                "--vendor",
+                "amd",
+                "--tool-root",
+                str(tmp_path / "amd2"),
+                "--registry-dir",
+                "registry",
+            ]
+        )
+        == 0
+    )
     capsys.readouterr()
     (first / "key.v").write_bytes(_vendor_block(rsa_keys[1].public_key()).encode("utf-8"))
-    assert main(["keys", "fetch", "--vendor", "amd", "--tool-root", str(tmp_path / "amd2"), "--registry-dir", "registry"]) == 2
-    assert main(
-        [
-            "keys",
-            "fetch",
-            "--vendor",
-            "amd",
-            "--tool-root",
-            str(tmp_path / "amd2"),
-            "--registry-dir",
-            "registry",
-            "--force",
-        ]
-    ) == 0
+    assert (
+        main(
+            [
+                "keys",
+                "fetch",
+                "--vendor",
+                "amd",
+                "--tool-root",
+                str(tmp_path / "amd2"),
+                "--registry-dir",
+                "registry",
+            ]
+        )
+        == 2
+    )
+    assert (
+        main(
+            [
+                "keys",
+                "fetch",
+                "--vendor",
+                "amd",
+                "--tool-root",
+                str(tmp_path / "amd2"),
+                "--registry-dir",
+                "registry",
+                "--force",
+            ]
+        )
+        == 0
+    )

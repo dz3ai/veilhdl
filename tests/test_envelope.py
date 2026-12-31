@@ -78,9 +78,7 @@ def test_tolerant_vhdl_parsing_combined_directives_and_case(rsa_keys):
     canonical = _encrypted(rsa_keys, language=Language.VHDL, data_method="aes192-cbc")
     canonical = canonical.replace("version = 1", "version=1")
     canonical = canonical.replace(
-        "`protect key_keyowner = \"Vendor A\"\n"
-        "`protect key_keyname = \"A-RSA-1\"\n"
-        "`protect key_method = \"rsa\"\n",
+        '`protect key_keyowner = "Vendor A"\n`protect key_keyname = "A-RSA-1"\n`protect key_method = "rsa"\n',
         '`protect key_keyowner="Vendor A", key_keyname="A-RSA-1", key_method="rsa"\n',
     )
     canonical = canonical.replace(
@@ -103,12 +101,12 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
         line_length=76,
     )
     text = text.replace(
-        "`pragma protect encrypt_agent = \"ieee1735\"\n",
-        "`pragma protect encrypt_agent = \"ieee1735\"\n"
-        "`pragma protect author = \"someone\"\n"
-        "`pragma protect author_info = \"docs\"\n"
-        "`pragma protect comment = \"note\"\n"
-        "`pragma protect encrypt_agent_info = \"metadata\"\n",
+        '`pragma protect encrypt_agent = "ieee1735"\n',
+        '`pragma protect encrypt_agent = "ieee1735"\n'
+        '`pragma protect author = "someone"\n'
+        '`pragma protect author_info = "docs"\n'
+        '`pragma protect comment = "note"\n'
+        '`pragma protect encrypt_agent_info = "metadata"\n',
     )
     envelope = parse_document(text)[0]
     assert envelope.key_blocks[0].key_owner == "A\\B"
@@ -145,9 +143,11 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
             UnsupportedFeatureError,
         ),
         (lambda text: text.replace('enctype = "base64"', 'enctype = "uuencode"', 1), UnsupportedFeatureError),
-        (lambda text: text.replace("version = 1", "author = \"a\", author = \"b\""), MalformedEnvelopeError),
-        (lambda text: re.sub(r"bytes = (\d+)", lambda m: f"bytes = {int(m.group(1)) + 1}", text, count=1),
-         MalformedEnvelopeError),
+        (lambda text: text.replace("version = 1", 'author = "a", author = "b"'), MalformedEnvelopeError),
+        (
+            lambda text: re.sub(r"bytes = (\d+)", lambda m: f"bytes = {int(m.group(1)) + 1}", text, count=1),
+            MalformedEnvelopeError,
+        ),
         (lambda text: text.replace("data_block\n", "data_block\n!!!!\n"), MalformedEnvelopeError),
         (
             lambda text: re.sub(
@@ -161,8 +161,8 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
         (lambda text: text.replace("`pragma protect end_protected\n", ""), MalformedEnvelopeError),
         (
             lambda text: text.replace(
-                'bytes = 256)',
-                'bytes = 256, extra = 1)',
+                "bytes = 256)",
+                "bytes = 256, extra = 1)",
                 1,
             ),
             MalformedEnvelopeError,
@@ -175,7 +175,9 @@ def test_metadata_escaping_and_safe_descriptive_directives(rsa_keys):
             MalformedEnvelopeError,
         ),
         (
-            lambda text: text.replace("`pragma protect end_protected\n", "not base64\n`pragma protect end_protected\n"),
+            lambda text: text.replace(
+                "`pragma protect end_protected\n", "not base64\n`pragma protect end_protected\n"
+            ),
             MalformedEnvelopeError,
         ),
     ],
@@ -223,7 +225,9 @@ def test_encrypt_rejects_empty_recipients_duplicates_and_bad_line_length(rsa_key
             line_length=76,
         )
     with pytest.raises(ValueError):
-        encrypt_envelope("x;\n", (recipient,), language=Language.VERILOG, data_method="aes128-cbc", line_length=8)
+        encrypt_envelope(
+            "x;\n", (recipient,), language=Language.VERILOG, data_method="aes128-cbc", line_length=8
+        )
 
 
 def test_parse_multiple_envelopes_and_keep_outside_text(rsa_keys):

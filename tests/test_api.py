@@ -66,9 +66,7 @@ def test_vhdl_partial_markers_and_multiple_regions(rsa_keys):
 
 def test_line_endings_non_ascii_and_string_language(rsa_keys):
     recipient = _recipient(rsa_keys)
-    crlf = (
-        "module top;\r\n`pragma protect begin\r\n// 秘密\r\n`pragma protect end\r\nendmodule\r\n"
-    )
+    crlf = "module top;\r\n`pragma protect begin\r\n// 秘密\r\n`pragma protect end\r\nendmodule\r\n"
     protected = protect(crlf, [recipient], language="verilog")
     assert "module top;\r\n" in protected
     assert "endmodule\r\n" in protected

@@ -1,0 +1,4 @@
+[[recipient]]
+key_owner = "Demo"
+key_name = "DEMO-RSA-1"
+public_key = "demo-public.pem"

@@ -41,9 +41,7 @@ def load_keyring(path: str | Path) -> tuple[Recipient, ...]:
             raise KeyringError(f"keyring {keyring_path} recipient {index}: {exc}") from exc
         identity = (owner, name)
         if identity in seen:
-            raise KeyringError(
-                f"keyring {keyring_path} has duplicate recipient {owner!r}/{name!r}"
-            )
+            raise KeyringError(f"keyring {keyring_path} has duplicate recipient {owner!r}/{name!r}")
         seen.add(identity)
 
         key_path = Path(public_key_path)
@@ -52,15 +50,11 @@ def load_keyring(path: str | Path) -> tuple[Recipient, ...]:
         try:
             key_data = key_path.read_bytes()
         except OSError as exc:
-            raise KeyringError(
-                f"cannot read public key for {owner!r}/{name!r} at {key_path}: {exc}"
-            ) from exc
+            raise KeyringError(f"cannot read public key for {owner!r}/{name!r} at {key_path}: {exc}") from exc
         try:
             public_key = crypto.load_public_key(key_data)
         except ValueError as exc:
-            raise KeyringError(
-                f"invalid RSA public key for {owner!r}/{name!r} at {key_path}"
-            ) from exc
+            raise KeyringError(f"invalid RSA public key for {owner!r}/{name!r} at {key_path}") from exc
         recipients.append(Recipient(owner, name, public_key))
 
     return tuple(recipients)

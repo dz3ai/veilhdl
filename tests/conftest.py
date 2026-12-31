@@ -11,10 +11,7 @@ _WORK_ROOT = Path.cwd() / ".test-work"
 
 @pytest.fixture(scope="session")
 def rsa_keys():
-    return [
-        rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        for _ in range(3)
-    ]
+    return [rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(3)]
 
 
 @pytest.fixture

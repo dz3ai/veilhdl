@@ -6,9 +6,9 @@ import os
 import re
 import sys
 import warnings
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Sequence
 
 from . import crypto
 from ._version import __version__

@@ -5,11 +5,11 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Mapping, Sequence
 
 from . import crypto
 from .errors import KeySourceError, PolicyError, RegistryError
@@ -244,10 +244,10 @@ def _key_file_rel(key: ExtractedKey) -> str:
 
 
 def _format_time(now: datetime | None) -> str:
-    value = now if now is not None else datetime.now(timezone.utc)
+    value = now if now is not None else datetime.now(UTC)
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _entry_json(entry: RegistryEntry) -> dict[str, object]:
@@ -450,9 +450,7 @@ def register_keys(
 
     root = Path(registry_dir)
     existing_entries = _load_registry_entries(root)
-    existing_by_identity = {
-        (entry.key_owner, entry.key_name): entry for entry in existing_entries
-    }
+    existing_by_identity = {(entry.key_owner, entry.key_name): entry for entry in existing_entries}
     result_by_identity: dict[tuple[str, str], RegistryEntry] = {}
     write_plan: dict[tuple[str, str], tuple[RegistryEntry, ExtractedKey]] = {}
     timestamp = _format_time(now)

@@ -3,8 +3,9 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 
@@ -187,7 +188,9 @@ def _decode_payload(
     if "bytes" in encoding:
         declared = encoding["bytes"]
         if isinstance(declared, bool) or not isinstance(declared, int) or declared != len(decoded):
-            raise MalformedEnvelopeError(f"{label} byte count does not match its payload near line {line_number}")
+            raise MalformedEnvelopeError(
+                f"{label} byte count does not match its payload near line {line_number}"
+            )
     return decoded
 
 
@@ -196,6 +199,27 @@ def _required_text(properties: dict[str, Any], name: str, line_number: int) -> s
     if not isinstance(value, str) or not value.strip():
         raise MalformedEnvelopeError(f"missing or invalid {name} near line {line_number}")
     return value
+
+
+def _finish_active(
+    active_kind: str | None,
+    active_lines: list[str],
+    active_encoding: Any,
+    active_key_meta: tuple[str, str, str] | None,
+    data_payload: bytes | None,
+    key_blocks: list[KeyBlock],
+    at_line: int,
+) -> tuple[str | None, list[str], Any, tuple[str, str, str] | None, bytes | None]:
+    if active_kind is None:
+        return active_kind, active_lines, active_encoding, active_key_meta, data_payload
+    if active_kind == "key":
+        assert active_key_meta is not None
+        payload = _decode_payload(active_lines, active_encoding, at_line, "key block")
+        owner, name, method = active_key_meta
+        key_blocks.append(KeyBlock(owner, name, method, payload))
+    else:
+        data_payload = _decode_payload(active_lines, active_encoding, at_line, "data block")
+    return None, [], None, None, data_payload
 
 
 def parse_document(source: str) -> tuple[Envelope, ...]:
@@ -231,22 +255,6 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
         active_encoding: Any = None
         active_key_meta: tuple[str, str, str] | None = None
 
-        def finish_active(at_line: int) -> None:
-            nonlocal active_kind, active_lines, active_encoding, active_key_meta, data_payload
-            if active_kind is None:
-                return
-            if active_kind == "key":
-                assert active_key_meta is not None
-                payload = _decode_payload(active_lines, active_encoding, at_line, "key block")
-                owner, name, method = active_key_meta
-                key_blocks.append(KeyBlock(owner, name, method, payload))
-            else:
-                data_payload = _decode_payload(active_lines, active_encoding, at_line, "data block")
-            active_kind = None
-            active_lines = []
-            active_encoding = None
-            active_key_meta = None
-
         index += 1
         while index < line_count:
             current = lines[index]
@@ -269,7 +277,15 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
                 index += 1
                 continue
 
-            finish_active(line_number)
+            active_kind, active_lines, active_encoding, active_key_meta, data_payload = _finish_active(
+                active_kind,
+                active_lines,
+                active_encoding,
+                active_key_meta,
+                data_payload,
+                key_blocks,
+                line_number,
+            )
             kind = directive.kind
             if kind == "begin_protected":
                 raise MalformedEnvelopeError(f"nested begin_protected at line {line_number}")
@@ -284,7 +300,9 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
                 name = _required_text(properties, "key_keyname", line_number)
                 method_value = _required_text(properties, "key_method", line_number)
                 if method_value.lower() != "rsa":
-                    raise UnsupportedFeatureError(f"unsupported key_method {method_value!r} at line {line_number}")
+                    raise UnsupportedFeatureError(
+                        f"unsupported key_method {method_value!r} at line {line_number}"
+                    )
                 active_kind = "key"
                 active_key_meta = (owner, name, "rsa")
                 active_encoding = properties.pop("encoding", None)
@@ -304,7 +322,8 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
                 continue
             if kind == "key_public_key":
                 raise UnsupportedFeatureError(
-                    f"inline key_public_key inside a protected envelope is not supported at line {line_number}"
+                    "inline key_public_key inside a protected envelope is not supported "
+                    f"at line {line_number}"
                 )
             if kind is not None:
                 raise UnsupportedFeatureError(
@@ -327,9 +346,10 @@ def parse_document(source: str) -> tuple[Envelope, ...]:
             raise MalformedEnvelopeError(f"protected envelope has no key block at line {start_line}")
         if data_payload is None:
             raise MalformedEnvelopeError(f"protected envelope has no data block at line {start_line}")
-        if len(data_payload) < crypto.AES_BLOCK_BYTES * 2 or (
-            len(data_payload) - crypto.AES_BLOCK_BYTES
-        ) % crypto.AES_BLOCK_BYTES != 0:
+        if (
+            len(data_payload) < crypto.AES_BLOCK_BYTES * 2
+            or (len(data_payload) - crypto.AES_BLOCK_BYTES) % crypto.AES_BLOCK_BYTES != 0
+        ):
             raise MalformedEnvelopeError(f"data block length is invalid at line {start_line}")
         encrypt_agent = properties.get("encrypt_agent")
         if encrypt_agent is not None and not isinstance(encrypt_agent, str):

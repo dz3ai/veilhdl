@@ -6,6 +6,8 @@ __pycache__/
 .pytest-tmp/
 .test-work/
 .acl-repair/
+vendor-keys/
+examples/demo-*.pem
 .ruff_cache/
 *.egg-info/
 dist/

@@ -4,10 +4,11 @@ import base64
 import binascii
 import hmac
 import urllib.request
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
@@ -86,7 +87,9 @@ def _decode_key_payload(
     if "bytes" in encoding:
         declared = encoding["bytes"]
         if isinstance(declared, bool) or not isinstance(declared, int) or declared != len(decoded):
-            raise KeySourceError(f"key_public_key byte count does not match its payload near line {line_number}")
+            raise KeySourceError(
+                f"key_public_key byte count does not match its payload near line {line_number}"
+            )
     return decoded
 
 
@@ -100,11 +103,15 @@ def _finish_key_block(
     name = properties.pop("key_keyname", None)
     method = properties.pop("key_method", "rsa")
     if not isinstance(owner, str) or not isinstance(name, str):
-        raise KeySourceError(f"key_public_key block is missing key_keyowner or key_keyname near line {line_number}")
+        raise KeySourceError(
+            f"key_public_key block is missing key_keyowner or key_keyname near line {line_number}"
+        )
     try:
         validate_key_identity(owner, name)
     except PolicyError as exc:
-        raise KeySourceError(f"key_public_key block has invalid key metadata near line {line_number}: {exc}") from exc
+        raise KeySourceError(
+            f"key_public_key block has invalid key metadata near line {line_number}: {exc}"
+        ) from exc
     if not isinstance(method, str) or method.lower() != "rsa":
         raise KeySourceError(f"key_public_key block has unsupported key_method {method!r}")
 
@@ -113,7 +120,9 @@ def _finish_key_block(
     try:
         public_key = crypto.load_public_key(compact.encode("ascii"))
     except (ValueError, UnicodeEncodeError) as exc:
-        raise KeySourceError(f"key_public_key block does not contain a valid RSA public key near line {line_number}") from exc
+        raise KeySourceError(
+            f"key_public_key block does not contain a valid RSA public key near line {line_number}"
+        ) from exc
     return ExtractedKey(
         key_owner=owner,
         key_name=name,
@@ -146,7 +155,9 @@ def extract_public_key_blocks(text: str) -> tuple[ExtractedKey, ...]:
             if in_protected:
                 continue
             if line.content.lstrip().lower().startswith(("`pragma protect", "`protect")):
-                raise KeySourceError(f"malformed protect pragma in key source at line {line_number}: {exc}") from exc
+                raise KeySourceError(
+                    f"malformed protect pragma in key source at line {line_number}: {exc}"
+                ) from exc
             continue
 
         if directive is None:

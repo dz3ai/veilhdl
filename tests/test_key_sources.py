@@ -4,7 +4,6 @@ from hashlib import sha256
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from ieee1735 import crypto
 from ieee1735.errors import KeySourceError
 from ieee1735.key_sources import (
     MAX_SOURCE_BYTES,
@@ -24,7 +23,9 @@ def _der(public_key):
     )
 
 
-def _vendor_block(public_key, *, owner="Example Vendor", name="EXAMPLE-RSA-1", method="rsa", prefix="`pragma protect"):
+def _vendor_block(
+    public_key, *, owner="Example Vendor", name="EXAMPLE-RSA-1", method="rsa", prefix="`pragma protect"
+):
     encoded = base64.b64encode(_der(public_key)).decode("ascii")
     return "\n".join(
         [
@@ -46,7 +47,7 @@ def test_extract_vendor_blocks_with_combined_properties_and_vhdl_style(rsa_keys)
         "some official prose\n"
         '`pragma protect key_keyowner="Example Vendor", key_keyname="EXAMPLE-RSA-1"\n'
         '`pragma protect key_method = "RSA"\n'
-        "`pragma protect encoding = (enctype = \"base64\", line_length = 76, bytes = 294)\n"
+        '`pragma protect encoding = (enctype = "base64", line_length = 76, bytes = 294)\n'
         "`pragma protect key_public_key\n"
         + base64.b64encode(_der(public)).decode("ascii")
         + "\n`pragma protect end_toolblock\n"
@@ -66,9 +67,8 @@ def test_extract_vendor_blocks_with_combined_properties_and_vhdl_style(rsa_keys)
 
 
 def test_extract_multiple_blocks_and_ignore_inside_protected_envelopes(rsa_keys):
-    text = (
-        _vendor_block(rsa_keys[0].public_key(), name="KEY-1")
-        + _vendor_block(rsa_keys[1].public_key(), owner="Other", name="KEY-2")
+    text = _vendor_block(rsa_keys[0].public_key(), name="KEY-1") + _vendor_block(
+        rsa_keys[1].public_key(), owner="Other", name="KEY-2"
     )
     keys = extract_public_key_blocks(text)
     assert [key.key_name for key in keys] == ["KEY-1", "KEY-2"]
@@ -82,15 +82,13 @@ def test_extract_multiple_blocks_and_ignore_inside_protected_envelopes(rsa_keys)
 
 
 def test_same_fingerprint_requires_consistent_metadata(rsa_keys):
-    text = (
-        _vendor_block(rsa_keys[0].public_key(), name="KEY-1")
-        + _vendor_block(rsa_keys[0].public_key(), name="KEY-1")
+    text = _vendor_block(rsa_keys[0].public_key(), name="KEY-1") + _vendor_block(
+        rsa_keys[0].public_key(), name="KEY-1"
     )
     assert len(extract_public_key_blocks(text)) == 1
 
-    conflicting = (
-        _vendor_block(rsa_keys[0].public_key(), name="KEY-1")
-        + _vendor_block(rsa_keys[0].public_key(), name="KEY-2")
+    conflicting = _vendor_block(rsa_keys[0].public_key(), name="KEY-1") + _vendor_block(
+        rsa_keys[0].public_key(), name="KEY-2"
     )
     with pytest.raises(KeySourceError, match="conflicting"):
         extract_public_key_blocks(conflicting)
@@ -99,12 +97,24 @@ def test_same_fingerprint_requires_consistent_metadata(rsa_keys):
 @pytest.mark.parametrize(
     "source",
     [
-        "`pragma protect key_keyname=\"K\"\n`pragma protect key_public_key\nAAAA\n`pragma protect end_toolblock\n",
-        "`pragma protect key_keyowner=\"V\"\n`pragma protect key_public_key\nAAAA\n`pragma protect end_toolblock\n",
+        '`pragma protect key_keyname="K"\n'
+        "`pragma protect key_public_key\n"
+        "AAAA\n"
+        "`pragma protect end_toolblock\n",
+        '`pragma protect key_keyowner="V"\n'
+        "`pragma protect key_public_key\n"
+        "AAAA\n"
+        "`pragma protect end_toolblock\n",
         '`pragma protect key_keyowner="V"\n`pragma protect key_keyname="K"\n'
-        '`pragma protect key_method="oaep"\n`pragma protect key_public_key\nAAAA\n`pragma protect end_toolblock\n',
+        '`pragma protect key_method="oaep"\n'
+        "`pragma protect key_public_key\n"
+        "AAAA\n"
+        "`pragma protect end_toolblock\n",
         '`pragma protect key_keyowner="V"\n`pragma protect key_keyname="K"\n'
-        '`pragma protect key_method="rsa"\n`pragma protect key_public_key\n!!!!\n`pragma protect end_toolblock\n',
+        '`pragma protect key_method="rsa"\n'
+        "`pragma protect key_public_key\n"
+        "!!!!\n"
+        "`pragma protect end_toolblock\n",
         '`pragma protect key_keyowner="V"\n`pragma protect key_keyname="K"\n'
         '`pragma protect key_method="rsa"\n`pragma protect key_public_key\n',
         '`pragma protect encoding = (enctype = "base64", bytes = 1)\n'
@@ -219,7 +229,9 @@ def test_download_rejects_insecure_redirect_oversize_and_bad_content():
     with pytest.raises(KeySourceError):
         download_https(
             "https://vendor.example/key",
-            opener=lambda request, timeout: _FakeResponse(b"a" * (MAX_SOURCE_BYTES + 1), "https://vendor.example/key"),
+            opener=lambda request, timeout: _FakeResponse(
+                b"a" * (MAX_SOURCE_BYTES + 1), "https://vendor.example/key"
+            ),
         )
     for body in (b"", b"abc\x00def", b"\xff\xfe"):
         with pytest.raises(KeySourceError):

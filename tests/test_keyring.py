@@ -92,9 +92,13 @@ def test_keyring_key_file_failures(rsa_keys, tmp_path):
     with pytest.raises(KeyringError):
         load_keyring(path)
 
-    ec_key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
-        serialization.Encoding.PEM,
-        serialization.PublicFormat.SubjectPublicKeyInfo,
+    ec_key = (
+        ec.generate_private_key(ec.SECP256R1())
+        .public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
     )
     (tmp_path / "keys" / "vendor.pem").write_bytes(ec_key)
     with pytest.raises(KeyringError):
