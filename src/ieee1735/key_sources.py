@@ -248,6 +248,14 @@ def read_local_source(path: str | Path) -> str:
     return _decode_source_text(data)
 
 
+class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlsplit(newurl)
+        if parsed.scheme.lower() != "https" or not parsed.netloc:
+            raise KeySourceError("key source redirect left HTTPS")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def download_https(
     url: str,
     *,
@@ -261,7 +269,7 @@ def download_https(
         url,
         headers={"User-Agent": f"ieee1735/{__version__}"},
     )
-    open_url = opener or urllib.request.urlopen
+    open_url = opener if opener is not None else urllib.request.build_opener(_HttpsOnlyRedirectHandler()).open
     response = None
     try:
         response = open_url(request, timeout=20)

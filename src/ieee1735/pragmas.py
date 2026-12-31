@@ -32,6 +32,7 @@ _KIND_RE = re.compile(
     r"begin_license|end_license)(?=$|[,\s])",
     re.IGNORECASE,
 )
+_TRAILING_KIND_RE = re.compile(r",\s*(?P<kind>key_block|data_block|key_public_key)\s*$", re.IGNORECASE)
 _IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _NO_ASSIGNMENT_KINDS = {"begin_protected", "end_protected", "begin", "end"}
 
@@ -185,6 +186,12 @@ def parse_protect_line(content: str) -> Directive | None:
                 raise PragmaSyntaxError(f"{kind} does not accept assignments")
             return Directive(kind=kind, values={})
         values = parse_assignment_list(rest) if rest else {}
+        return Directive(kind=kind, values=values)
+
+    trailing_match = _TRAILING_KIND_RE.search(body)
+    if trailing_match:
+        kind = trailing_match.group("kind").lower()
+        values = parse_assignment_list(body[: trailing_match.start()].strip())
         return Directive(kind=kind, values=values)
 
     return Directive(kind=None, values=parse_assignment_list(body))

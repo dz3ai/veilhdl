@@ -1,5 +1,7 @@
 import base64
+from email.message import Message
 from hashlib import sha256
+from urllib.request import Request
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -7,6 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from ieee1735.errors import KeySourceError
 from ieee1735.key_sources import (
     MAX_SOURCE_BYTES,
+    _HttpsOnlyRedirectHandler,
     download_https,
     extract_public_key_blocks,
     read_local_source,
@@ -64,6 +67,16 @@ def test_extract_vendor_blocks_with_combined_properties_and_vhdl_style(rsa_keys)
 
     vhdl = _vendor_block(public, prefix="`protect")
     assert extract_public_key_blocks(vhdl)[0].key_name == "EXAMPLE-RSA-1"
+
+    trailing = (
+        '`pragma protect key_keyowner="Xilinx", key_keyname="xilinxt_2023_11", '
+        'key_method="rsa", key_public_key\n'
+        + base64.b64encode(_der(public)).decode("ascii")
+        + "\n`pragma protect end_toolblock\n"
+    )
+    trailing_key = extract_public_key_blocks(trailing)[0]
+    assert trailing_key.key_owner == "Xilinx"
+    assert trailing_key.key_name == "xilinxt_2023_11"
 
 
 def test_extract_multiple_blocks_and_ignore_inside_protected_envelopes(rsa_keys):
@@ -244,6 +257,31 @@ def test_download_rejects_insecure_redirect_oversize_and_bad_content():
             "https://vendor.example/key",
             opener=lambda request, timeout: (_ for _ in ()).throw(OSError("network down")),
         )
+
+
+def test_default_redirect_handler_rejects_insecure_target_before_following():
+    handler = _HttpsOnlyRedirectHandler()
+    request = Request("https://vendor.example/start")
+    headers = Message()
+    headers["location"] = "http://vendor.example/key"
+    with pytest.raises(KeySourceError, match="HTTPS"):
+        handler.redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            headers,
+            "http://vendor.example/key",
+        )
+    redirected = handler.redirect_request(
+        request,
+        None,
+        302,
+        "Found",
+        headers,
+        "https://vendor.example/key",
+    )
+    assert redirected.full_url == "https://vendor.example/key"
 
 
 def test_read_source_selects_url_or_local_and_returns_provenance(rsa_keys, tmp_path):

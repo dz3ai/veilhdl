@@ -39,6 +39,25 @@ def test_pragma_encoding_tuple_and_quoted_escapes():
     assert escaped.values["key_keyowner"] == 'A \\ B "C"'
 
 
+def test_trailing_block_keyword_after_combined_assignments():
+    directive = parse_protect_line(
+        '`pragma protect key_keyowner = "Xilinx", key_keyname = "xilinxt_2023_11", '
+        'key_method = "rsa", key_public_key'
+    )
+    assert directive.kind == "key_public_key"
+    assert directive.values == {
+        "key_keyowner": "Xilinx",
+        "key_keyname": "xilinxt_2023_11",
+        "key_method": "rsa",
+    }
+    vhdl = parse_protect_line(
+        '`protect key_keyowner = "Siemens", key_keyname = "MGC-VERIF-SIM-RSA-2", '
+        'key_method = "rsa", key_public_key'
+    )
+    assert vhdl.kind == "key_public_key"
+    assert vhdl.values["key_keyowner"] == "Siemens"
+
+
 @pytest.mark.parametrize(
     "line",
     [
